@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">بيتنا</string>
+    <string name="widget_app_label">بيتنا</string>
+    <string name="widget_description">فاضل الميزانية ودوا النهارده</string>
+    <string name="widget_budget_title">فاضل الميزانية</string>
+    <string name="widget_meds_title">دوا النهارده</string>
+    <string name="widget_open_app">افتحي التطبيق عشان يتحدّث</string>
+    <string name="widget_updated">اتحدّث %1$s</string>
+</resources>

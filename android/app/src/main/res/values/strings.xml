@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Betna</string>
+    <string name="widget_app_label">Betna</string>
+    <string name="widget_description">Budget left and today’s medicines</string>
+    <string name="widget_budget_title">Budget left</string>
+    <string name="widget_meds_title">Meds today</string>
+    <string name="widget_open_app">Open the app to refresh</string>
+    <string name="widget_updated">Updated %1$s</string>
+</resources>
