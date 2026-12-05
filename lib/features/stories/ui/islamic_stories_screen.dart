@@ -79,7 +79,7 @@ class _IslamicStoriesScreenState extends ConsumerState<IslamicStoriesScreen> {
     return IosPage(
       title: copy.islamicStoriesTitle,
       subtitle: copy.islamicStoriesSubtitle,
-      emoji: '🕌',
+      emoji: '📖',
       pastel: Pastel.fromAccent(accent),
       slivers: [
         SliverToBoxAdapter(
@@ -133,46 +133,72 @@ class _IslamicStoriesScreenState extends ConsumerState<IslamicStoriesScreen> {
         ),
         SliverToBoxAdapter(
           child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 2, 20, 6),
+            child: Text(
+              copy.t('العب واتعلم', 'Play and learn'),
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: inkOf(context),
+              ),
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-            child: GridView.count(
-              crossAxisCount: 2,
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              mainAxisSpacing: 8,
-              crossAxisSpacing: 8,
-              childAspectRatio: 2.35,
-              children: [
-                _LearnTile(
-                  emoji: '❓',
-                  label: copy.t('مين ده؟', 'Who is this?'),
-                  onTap: () => openProphetWhoGame(context),
-                ),
-                _LearnTile(
-                  emoji: '🔢',
-                  label: copy.t('ترتيب الأنبياء', 'Prophet order'),
-                  onTap: () => openProphetOrderQuiz(context),
-                ),
-                _LearnTile(
-                  emoji: '⭐',
-                  label: copy.t('نجوم الأنبياء', 'Prophet stars'),
-                  onTap: () => openProphetStars(context),
-                ),
-                _LearnTile(
-                  emoji: '📍',
-                  label: copy.t('مكان الحكاية', 'Story place'),
-                  onTap: () => openProphetPlaces(context),
-                ),
-                _LearnTile(
-                  emoji: '🤝',
-                  label: copy.t('صلة القرابة للأنبياء', 'Prophet kinship'),
-                  onTap: () => openProphetPairs(context),
-                ),
-                _LearnTile(
-                  emoji: '🌳',
-                  label: copy.t('عيلة إبراهيم', 'Ibrahim’s family'),
-                  onTap: () => openProphetFamily(context),
-                ),
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final columns = constraints.maxWidth >= 600 ? 3 : 2;
+                return GridView.count(
+                  crossAxisCount: columns,
+                  shrinkWrap: true,
+                  primary: false,
+                  padding: EdgeInsets.zero,
+                  physics: const NeverScrollableScrollPhysics(),
+                  mainAxisSpacing: 10,
+                  crossAxisSpacing: 10,
+                  childAspectRatio: 1.7,
+                  children: [
+                    _LearnTile(
+                      emoji: '❓',
+                      color: const Color(0xFFE23B3B),
+                      label: copy.t('مين ده؟', 'Who is this?'),
+                      onTap: () => openProphetWhoGame(context),
+                    ),
+                    _LearnTile(
+                      emoji: '🔢',
+                      color: const Color(0xFF3A7BD5),
+                      label: copy.t('ترتيب الأنبياء', 'Prophet order'),
+                      onTap: () => openProphetOrderQuiz(context),
+                    ),
+                    _LearnTile(
+                      emoji: '⭐',
+                      color: const Color(0xFFE09A00),
+                      label: copy.t('نجوم الأنبياء', 'Prophet stars'),
+                      onTap: () => openProphetStars(context),
+                    ),
+                    _LearnTile(
+                      emoji: '📍',
+                      color: const Color(0xFF2BB5A0),
+                      label: copy.t('مكان الحكاية', 'Story place'),
+                      onTap: () => openProphetPlaces(context),
+                    ),
+                    _LearnTile(
+                      emoji: '🤝',
+                      color: const Color(0xFF7A5AF8),
+                      label: copy.t('صلة القرابة', 'Kinship'),
+                      onTap: () => openProphetPairs(context),
+                    ),
+                    _LearnTile(
+                      emoji: '🌳',
+                      color: const Color(0xFF3CB44B),
+                      label: copy.t('عيلة إبراهيم', 'Ibrahim’s family'),
+                      onTap: () => openProphetFamily(context),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -260,16 +286,14 @@ class _IslamicStoriesScreenState extends ConsumerState<IslamicStoriesScreen> {
                                     color: inkOf(context),
                                   ),
                                 ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  item.isProphet
+                                const SizedBox(height: 6),
+                                _KindChip(
+                                  label: item.isProphet
                                       ? copy.islamicFilterProphets
                                       : copy.islamicFilterCompanions,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    color: mutedInkOf(context),
-                                    fontWeight: FontWeight.w600,
-                                  ),
+                                  color: item.isProphet
+                                      ? accent
+                                      : const Color(0xFFC4A15A),
                                 ),
                               ],
                             ),
@@ -325,42 +349,79 @@ enum _IslamicFilter { all, prophets, companions }
 class _LearnTile extends StatelessWidget {
   const _LearnTile({
     required this.emoji,
+    required this.color,
     required this.label,
     required this.onTap,
   });
 
   final String emoji;
+  final Color color;
   final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     return Pressable(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        padding: const EdgeInsets.fromLTRB(12, 12, 12, 10),
         decoration: BoxDecoration(
-          color: cardColorOf(context),
-          borderRadius: BorderRadius.circular(18),
-          boxShadow: softShadowOf(context),
+          color: color.withValues(alpha: dark ? 0.22 : 0.14),
+          borderRadius: BorderRadius.circular(22),
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            EmojiIcon(emoji, size: 22),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w800,
-                  color: inkOf(context),
-                ),
+            Container(
+              width: 40,
+              height: 40,
+              decoration: BoxDecoration(
+                color: dark ? const Color(0xFF1C1C1E) : Colors.white,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: EmojiIcon(emoji, size: 22),
+            ),
+            const Spacer(),
+            Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 15,
+                height: 1.2,
+                fontWeight: FontWeight.w800,
+                color: inkOf(context),
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _KindChip extends StatelessWidget {
+  const _KindChip({required this.label, required this.color});
+
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w800,
+          color: color,
         ),
       ),
     );
@@ -384,8 +445,8 @@ class _Cover extends StatelessWidget {
     return ClipRRect(
       borderRadius: BorderRadius.circular(14),
       child: SizedBox(
-        width: 52,
-        height: 52,
+        width: 58,
+        height: 58,
         child: Image.asset(
           asset,
           fit: BoxFit.cover,

@@ -30,19 +30,20 @@ class _TttGameScreenState extends ConsumerState<TttGameScreen> {
     HapticFeedback.selectionClick();
     setState(() => _board = next);
     final copy = ref.read(appCopyProvider);
+    final girl = ref.read(profilesProvider)[ProfileId.kid]!.kidGender.isGirl;
     final winner = next.winner;
     if (winner == TttWinner.none) {
       showGameToast(
         context,
-        emoji: next.kidTurn ? '🧒' : '👩',
-        message: next.kidTurn ? copy.tttKidTurn : copy.tttParentTurn,
+        emoji: next.kidTurn ? (girl ? '👧' : '👦') : '👩',
+        message: next.kidTurn ? copy.tttKidTurn(girl) : copy.tttParentTurn,
       );
       return;
     }
     if (_celebrated) return;
     _celebrated = true;
     if (winner == TttWinner.kid) {
-      showGameToast(context, emoji: '🎉', message: copy.tttKidWin);
+      showGameToast(context, emoji: '🎉', message: copy.tttKidWin(girl));
       ref.read(gameProgressProvider.notifier).addTttWin();
     } else if (winner == TttWinner.parent) {
       showGameToast(context, emoji: '✨', message: copy.tttParentWin);
@@ -63,14 +64,15 @@ class _TttGameScreenState extends ConsumerState<TttGameScreen> {
     final copy = ref.watch(appCopyProvider);
     final accent = ref.watch(kidAccentProvider);
     final kid = ref.watch(profilesProvider)[ProfileId.kid]!;
+    final girl = kid.kidGender.isGirl;
     final turnText = _board.finished
         ? switch (_board.winner) {
-            TttWinner.kid => copy.tttKidWin,
+            TttWinner.kid => copy.tttKidWin(girl),
             TttWinner.parent => copy.tttParentWin,
             TttWinner.draw => copy.tttDraw,
             TttWinner.none => '',
           }
-        : (_board.kidTurn ? copy.tttKidTurn : copy.tttParentTurn);
+        : (_board.kidTurn ? copy.tttKidTurn(girl) : copy.tttParentTurn);
 
     return KidsPlayFrame(
       title: copy.tttGameTitle,
@@ -82,7 +84,7 @@ class _TttGameScreenState extends ConsumerState<TttGameScreen> {
               children: [
                 Expanded(
                   child: _TurnChip(
-                    emoji: '🌸',
+                    emoji: '❌',
                     label: kid.name,
                     active: !_board.finished && _board.kidTurn,
                     color: accent,
@@ -91,7 +93,7 @@ class _TttGameScreenState extends ConsumerState<TttGameScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: _TurnChip(
-                    emoji: '🌊',
+                    emoji: '⭕',
                     label: copy.pickLang(
                       arF: 'ماما',
                       arM: 'ولي الأمر',
@@ -292,7 +294,7 @@ class _Cell extends StatelessWidget {
             duration: Duration(milliseconds: reduceMotion(context) ? 0 : 240),
             curve: Curves.easeOutBack,
             child: filled
-                ? EmojiIcon(kid ? '🌸' : '🌊', size: 46)
+                ? EmojiIcon(kid ? '❌' : '⭕', size: 52)
                 : Icon(
                     Icons.circle_outlined,
                     color: const Color(0x22000000),

@@ -85,32 +85,41 @@ flutter:
   # DiceBear avatars: big-smile (CC BY 4.0), avataaars (free for commercial use).
   assets:
     - assets/emoji/
+    - assets/lunch_box/
+    - assets/lunch_pack/
     - assets/avatars/
     - assets/islamic_stories/
     - assets/islamic_stories/magazines/islamic_abu_bakr/
+    - assets/islamic_stories/magazines/islamic_abu_dharr/
+    - assets/islamic_stories/magazines/islamic_abu_ubaydah/
     - assets/islamic_stories/magazines/islamic_adam/
     - assets/islamic_stories/magazines/islamic_aisha/
     - assets/islamic_stories/magazines/islamic_ali/
+    - assets/islamic_stories/magazines/islamic_anas/
     - assets/islamic_stories/magazines/islamic_alyasa/
     - assets/islamic_stories/magazines/islamic_ayyub/
     - assets/islamic_stories/magazines/islamic_bilal/
     - assets/islamic_stories/magazines/islamic_dawud/
     - assets/islamic_stories/magazines/islamic_dhul_kifl/
     - assets/islamic_stories/magazines/islamic_fatimah/
+    - assets/islamic_stories/magazines/islamic_hamzah/
     - assets/islamic_stories/magazines/islamic_harun/
     - assets/islamic_stories/magazines/islamic_hud/
     - assets/islamic_stories/magazines/islamic_ibrahim/
     - assets/islamic_stories/magazines/islamic_idris/
     - assets/islamic_stories/magazines/islamic_ilyas/
     - assets/islamic_stories/magazines/islamic_isa/
+    - assets/islamic_stories/magazines/islamic_jafar/
     - assets/islamic_stories/magazines/islamic_ishaq/
     - assets/islamic_stories/magazines/islamic_ismail/
     - assets/islamic_stories/magazines/islamic_khadijah/
     - assets/islamic_stories/magazines/islamic_khalid/
     - assets/islamic_stories/magazines/islamic_lut/
     - assets/islamic_stories/magazines/islamic_muhammad/
+    - assets/islamic_stories/magazines/islamic_musab/
     - assets/islamic_stories/magazines/islamic_musa/
     - assets/islamic_stories/magazines/islamic_nuh/
+    - assets/islamic_stories/magazines/islamic_sad/
     - assets/islamic_stories/magazines/islamic_salih/
     - assets/islamic_stories/magazines/islamic_salman/
     - assets/islamic_stories/magazines/islamic_shuaib/
@@ -120,6 +129,7 @@ flutter:
     - assets/islamic_stories/magazines/islamic_yahya/
     - assets/islamic_stories/magazines/islamic_yaqub/
     - assets/islamic_stories/magazines/islamic_yunus/
+    - assets/islamic_stories/magazines/islamic_zayd/
     - assets/islamic_stories/magazines/islamic_yusuf/
     - assets/islamic_stories/magazines/islamic_zakariyya/
 
@@ -134,6 +144,10 @@ flutter:
           weight: 700
         - asset: assets/fonts/Tajawal-ExtraBold.ttf
           weight: 800
+    - family: ArefRuqaa
+      fonts:
+        - asset: assets/fonts/ArefRuqaa-Bold.ttf
+          weight: 700
 
   # To add assets to your application, add an assets section, like this:
   # assets:

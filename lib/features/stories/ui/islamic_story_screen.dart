@@ -17,6 +17,7 @@ import '../data/islamic_story.dart';
 import '../logic/prophet_progress.dart';
 import '../logic/story_audio_cache.dart';
 import '../logic/story_magazine_cache.dart';
+import 'cover_coloring_screen.dart';
 import 'story_magazine_screen.dart';
 
 void openIslamicStory(BuildContext context, IslamicStory story) =>
@@ -24,6 +25,105 @@ void openIslamicStory(BuildContext context, IslamicStory story) =>
       context,
       CupertinoPageRoute(builder: (_) => IslamicStoryScreen(story: story)),
     );
+
+const _prophetColoring = <String>{
+  'islamic_idris',
+  'islamic_nuh',
+  'islamic_hud',
+  'islamic_salih',
+  'islamic_ibrahim',
+  'islamic_lut',
+  'islamic_ismail',
+  'islamic_ishaq',
+  'islamic_yaqub',
+  'islamic_yusuf',
+  'islamic_ayyub',
+  'islamic_dhul_kifl',
+  'islamic_shuaib',
+  'islamic_musa',
+  'islamic_harun',
+  'islamic_dawud',
+  'islamic_sulaiman',
+  'islamic_ilyas',
+  'islamic_alyasa',
+  'islamic_yunus',
+  'islamic_zakariyya',
+  'islamic_yahya',
+  'islamic_isa',
+  'islamic_muhammad',
+  'islamic_bilal',
+  'islamic_abu_bakr',
+  'islamic_umar',
+  'islamic_khadijah',
+  'islamic_uthman',
+  'islamic_ali',
+  'islamic_salman',
+  'islamic_khalid',
+  'islamic_aisha',
+  'islamic_fatimah',
+  'islamic_hamzah',
+  'islamic_musab',
+  'islamic_zayd',
+  'islamic_jafar',
+  'islamic_abu_ubaydah',
+  'islamic_sad',
+  'islamic_abu_dharr',
+  'islamic_anas',
+};
+
+const _prophetColoringCaption = <String, String>{
+  'islamic_adam': 'شجرة التفاح في قصة سيدنا آدم',
+  'islamic_idris': 'سيدنا إدريس رفعه ربنا مكان عالي، وكان بيكتب وبيتفرج على النجوم',
+  'islamic_nuh': 'سفينة سيدنا نوح، والحمامة، وقوس المطر',
+  'islamic_hud': 'قوم هود بنوا أبراج عالية، وربنا بعت عليهم الريح',
+  'islamic_salih': 'ناقة سيدنا صالح، وبيوت قومه المحفورة في الجبل',
+  'islamic_ibrahim': 'الكعبة، والكبش، والشمس والقمر والنجوم',
+  'islamic_lut': 'الفوانيس والطريق، لما ربنا نجّى سيدنا لوط',
+  'islamic_ismail': 'بئر زمزم، والكعبة، والكبش',
+  'islamic_ishaq': 'الخيمة والمهد والغنم، فرحة مجيء سيدنا إسحاق',
+  'islamic_yaqub': 'القميص اللي رجّع النور لعين سيدنا يعقوب',
+  'islamic_yusuf': 'البئر، والقميص، وحلم النجوم، وسنابل القمح',
+  'islamic_ayyub': 'العين اللي طلعت لسيدنا أيوب بعد ما صبر',
+  'islamic_dhul_kifl': 'الورقة والميزان، لأن سيدنا ذو الكفل كان يوفي وعده',
+  'islamic_shuaib': 'الميزان والتمر، لأن سيدنا شعيب قال: كيلوا بالعدل',
+  'islamic_musa': 'عصا سيدنا موسى، والبحر لما انشق، والجبل، والسلة',
+  'islamic_harun': 'عصا سيدنا هارون، وغصن الزيتون، والحمامة',
+  'islamic_dawud': 'كتاب الزبور، والعصافير والجبال كانت تسبح مع سيدنا داود',
+  'islamic_sulaiman': 'الهدهد والنمل والخاتم والريح في ملك سيدنا سليمان',
+  'islamic_ilyas': 'الجبل والمطر، وسيدنا إلياس دعا الناس لعبادة ربنا',
+  'islamic_alyasa': 'الكتاب والجرة، وسيدنا اليسع كمّل طريق الخير',
+  'islamic_yunus': 'الحوت، والقارب، والنبتة اللي ظللت سيدنا يونس',
+  'islamic_zakariyya': 'المحراب والفاكهة والمهد، دعاء سيدنا زكريا',
+  'islamic_yahya': 'الكتاب والحمامة، سيدنا يحيى كان طاهر وحكيم',
+  'islamic_isa': 'المهد والطائر والنخلة والمائدة في قصة سيدنا عيسى',
+  'islamic_muhammad': 'الغار، والمصحف، والجمل، والكعبة',
+  'islamic_bilal': 'المئذنة والفجر والسجادة، لأن بلال كان أول مؤذن',
+  'islamic_abu_bakr': 'الغار والنعال والعيش، أبو بكر صدّق النبي وخرج معاه وساعد الناس',
+  'islamic_umar': 'الفانوس والميزان والباب، عمر كان يتطمن على الناس ويحكم بالعدل',
+  'islamic_khadijah': 'الشال والصندوق والمصباح، السيدة خديجة طمنت النبي وصدّقته',
+  'islamic_uthman': 'المصاحف والبئر، عثمان جهّز المصحف وحفر بير للناس',
+  'islamic_ali': 'السرير والباب والمصباح، علي نام في سرير النبي عشان يحميه',
+  'islamic_salman': 'الطريق والمصباح والكتاب، سلمان مشي بلاد كتير لحد ما لقى الحق',
+  'islamic_khalid': 'الحصان والراية والدرع، قوة خالد بقت في طريق الخير',
+  'islamic_aisha': 'الكتب والمصباح والمخدات، السيدة عائشة كانت تتعلم وتعلّم',
+  'islamic_fatimah': 'الورد والفانوس والعيش، فاطمة الزهراء كانت حنونة وبتبر أهلها',
+  'islamic_hamzah': 'الأسد الهادئ والعباءة والفانوس، حمزة كان قوي وبيحمي الضعيف',
+  'islamic_musab': 'العباءة الغالية والثوب البسيط والنخلة والكتاب، مصعب ساب الترف وعلّم الناس',
+  'islamic_zayd': 'البيت والصرّة والفنجانين، زيد اختار الوفاء وفضل مع النبي',
+  'islamic_jafar': 'المركب والعيش والجناحين، جعفر هاجر وكان كريم',
+  'islamic_abu_ubaydah': 'الصرة والأكل والمفتاح، أبو عبيدة كان أمين الأمة',
+  'islamic_sad': 'الباب والنجوم والسهم للسما، سعد ثبت بأدب ودعاؤه كان مستجاب',
+  'islamic_abu_dharr': 'الطريق والعيش والجرة، أبو ذر كان صادق وفضّل البساطة',
+  'islamic_anas': 'العيش والعشر لمبات والكرة، أنس قعد مع النبي عشر سنين بلطف',
+};
+
+String? _prophetColoringAsset(String id) {
+  if (id == 'islamic_adam') {
+    return 'assets/islamic_stories/magazines/islamic_adam/tree.png';
+  }
+  if (!_prophetColoring.contains(id)) return null;
+  return 'assets/islamic_stories/magazines/$id/coloring.png';
+}
 
 /// One story page: written text first, then Egyptian voice and magazine.
 class IslamicStoryScreen extends ConsumerStatefulWidget {
@@ -169,30 +269,69 @@ class _IslamicStoryScreenState extends ConsumerState<IslamicStoryScreen> {
                     future: StoryMagazineCache.hasBundledAssets(item.id),
                     builder: (context, snap) {
                       final hasMagazine = snap.data == true;
-                      return Row(
+                      return Column(
                         children: [
-                          Expanded(
-                            child: _ActionButton(
-                              label: _reading
-                                  ? (_preparing
-                                        ? copy.cancelPrepare
-                                        : copy.stopReading)
-                                  : copy.readEgyptian,
-                              filled: true,
-                              accent: accent,
-                              active: _reading,
-                              onTap: _toggleVoice,
-                            ),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _ActionButton(
+                                  label: _reading
+                                      ? (_preparing
+                                            ? copy.cancelPrepare
+                                            : copy.stopReading)
+                                      : copy.readEgyptian,
+                                  filled: true,
+                                  accent: accent,
+                                  active: _reading,
+                                  onTap: _toggleVoice,
+                                ),
+                              ),
+                              if (hasMagazine) ...[
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: _ActionButton(
+                                    label: copy.cartoonMagazine,
+                                    filled: false,
+                                    accent: accent,
+                                    onTap: () =>
+                                        openStoryMagazine(context, story),
+                                  ),
+                                ),
+                              ],
+                            ],
                           ),
                           if (hasMagazine) ...[
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: _ActionButton(
-                                label: copy.cartoonMagazine,
-                                filled: false,
-                                accent: accent,
-                                onTap: () => openStoryMagazine(context, story),
-                              ),
+                            const SizedBox(height: 8),
+                            _ActionButton(
+                              label: copy.colorCover,
+                              filled: false,
+                              accent: accent,
+                              onTap: () {
+                                final coloring = _prophetColoringAsset(item.id);
+                                if (coloring != null) {
+                                  openCoverColoring(
+                                    context,
+                                    title: item.title,
+                                    lineArt: true,
+                                    caption: _prophetColoringCaption[item.id],
+                                    image: AssetImage(coloring),
+                                    colored: AssetImage(
+                                      'assets/islamic_stories/magazines/${item.id}/colored.png',
+                                    ),
+                                  );
+                                  return;
+                                }
+                                openCoverColoring(
+                                  context,
+                                  title: item.title,
+                                  image: AssetImage(
+                                    StoryMagazineCache.bundledPageAsset(
+                                      item.id,
+                                      0,
+                                    ),
+                                  ),
+                                );
+                              },
                             ),
                           ],
                         ],

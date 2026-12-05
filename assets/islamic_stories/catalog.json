@@ -725,6 +725,190 @@
         "Helping neighbors quietly with kindness gifts, pastel, no text.",
         "Quiet prayer corner with soft hopeful light, calm, no text."
       ]
+    },
+    {
+      "id": "islamic_hamzah",
+      "kind": "companion",
+      "source": "original kids retelling",
+      "title": "حمزة بن عبد المطلب",
+      "emoji": "🦁",
+      "paragraphs": [
+        "حمزة بن عبد المطلب كان عم النبي ﷺ، قوي وشجاع، والناس سمتّه أسد الله.",
+        "لما أسلم، فرح المسلمون لأن حد أمين وقف يحميهم ويقول الحق.",
+        "كان يدافع عن الضعيف، وما كانش يسيب الظلم يعدي وهو ساكت.",
+        "نتعلم منه إن الشجاعة الحلوة تحمي الناس، وما تخوّفوش الصغير."
+      ],
+      "moral": "نبقى أقوياء في الحق، ورحماء مع الضعيف زي حمزة.",
+      "cast": "Soft pastel children magazine. Brave lion-hearted companion silhouette in a simple white cloak, Makkah lanes, protective stance beside children, gentle strength, no battle, no blood, no detailed face.",
+      "coverVisual": "A brave companion silhouette standing protectively near children in a soft Makkah street at golden hour, pastel, no text.",
+      "closingVisual": "A calm sunrise over a safe neighborhood, warm gold light, hopeful quiet, no text.",
+      "visuals": [
+        "A strong kind silhouette walking beside a smaller child through a gentle desert town, warm light, no text.",
+        "Neighbors smiling as a brave friend joins the side of kindness, soft daylight, no text.",
+        "Open hands shielding a small family from a harsh wind, gentle not scary, pastel, no text.",
+        "A peaceful courtyard where children feel safe under warm lantern light, no text."
+      ]
+    },
+    {
+      "id": "islamic_musab",
+      "kind": "companion",
+      "source": "original kids retelling",
+      "title": "مصعب بن عمير",
+      "emoji": "🌙",
+      "paragraphs": [
+        "مصعب بن عمير كان شاب غني في مكة، لابس ناعم، والناس بتحبه.",
+        "لما عرف الإسلام، ساب الرفاهية واختار طريق ربنا بهدوء.",
+        "النبي ﷺ بعته المدينة يعلّم الناس القرآن بلطف، فبقى أول معلم ليهم.",
+        "الناس شافوا شاب متواضع وقلبه منوّر، فحبوا كلامه وآمنوا."
+      ],
+      "moral": "الإيمان أغلى من اللبس الفاخر، والعلم هدية نديها بلطف.",
+      "cast": "Soft pastel children magazine. Young modest companion silhouette, simple clothes instead of silk, teaching under a palm in Madinah, open glowing book without letters, gentle teacher mood, no faces.",
+      "coverVisual": "A young teacher silhouette under a palm tree with soft moonlight and a glowing book, pastel Madinah, no text.",
+      "closingVisual": "A quiet study circle at dusk with warm lamps and hopeful faces as distant silhouettes, no text.",
+      "visuals": [
+        "A fine silk cloak left folded beside a simple white cloth, soft market light, no text.",
+        "A calm choice at a doorway, leaving luxury for a gentle path of light, no text.",
+        "Teaching children under date palms with a glowing book that has no letters, pastel, no text.",
+        "A small Madinah gathering listening kindly, warm evening, no text."
+      ]
+    },
+    {
+      "id": "islamic_zayd",
+      "kind": "companion",
+      "source": "original kids retelling",
+      "title": "زيد بن حارثة",
+      "emoji": "🤝",
+      "paragraphs": [
+        "زيد بن حارثة كان غلام صغير، والنبي ﷺ حرّره وعامله كأنه من أهله.",
+        "لما أهله لقوه، خيروه يرجع معاهم. زيد اختار يفضل مع النبي ﷺ.",
+        "النبي فرح باختياره، وكان ينادي عليه بحنان ويحبه حب كبير.",
+        "زيد كبر وأصبح قائد أمين، والناس تثق فيه لأنه وفي."
+      ],
+      "moral": "الوفاء أجمل من الطريق السهل، زي ما زيد اختار الحب والصدق.",
+      "cast": "Soft pastel children magazine. Loyal young companion silhouette, warm home in Madinah, reunion with traveling family, choosing to stay, gentle hugs as silhouettes, no detailed faces.",
+      "coverVisual": "Two silhouettes holding hands under a warm home lamp, loyalty and care, pastel, no text.",
+      "closingVisual": "A trusted leader silhouette walking a safe road at dawn with a small lantern, calm, no text.",
+      "visuals": [
+        "A kind home welcoming a young boy with bread and a soft lamp, no faces, no text.",
+        "A family reunion in a courtyard, the boy choosing the home of love, gentle, no text.",
+        "A warm embrace of silhouettes under stars, joyful and safe, no text.",
+        "People trusting a calm young guide on a desert road, soft sunrise, no text."
+      ]
+    },
+    {
+      "id": "islamic_jafar",
+      "kind": "companion",
+      "source": "original kids retelling",
+      "title": "جعفر بن أبي طالب",
+      "emoji": "🌍",
+      "paragraphs": [
+        "جعفر بن أبي طالب كان كريم ومهذب، وصوته هادي لما يقول الحق.",
+        "لما اشتد الأذى في مكة، هاجر مع المسلمين لأرض الحبشة عشان يعبدوا ربنا بأمان.",
+        "حكى للملك النجاشي عن الإسلام بكلام جميل، فالملك حماهم وأكرمهم.",
+        "كان يطعم الفقير، وربنا أكرمه في الجنة بجناحين يطير بهما."
+      ],
+      "moral": "الكلمة المهذبة تفتح القلوب، والكرم من شيم جعفر.",
+      "cast": "Soft pastel children magazine. Generous companion silhouette on a sea journey to a green faraway land, kind king court with soft light, bowls of food for the poor, gentle wings of light only on the closing hope, no faces, no violence.",
+      "coverVisual": "A small ship of hope crossing a calm sea toward green hills, pastel, no text.",
+      "closingVisual": "Soft golden wings of light above a peaceful garden, hopeful and gentle, no text.",
+      "visuals": [
+        "Sharing bread with neighbors in a Makkah lane, warm kindness, no text.",
+        "A calm sea voyage with families safe on a gentle boat, pastel, no text.",
+        "A respectful court with a kind seated king silhouette listening, soft gold light, no text.",
+        "Hands offering food to hungry children under a tree, gentle, no text."
+      ]
+    },
+    {
+      "id": "islamic_abu_ubaydah",
+      "kind": "companion",
+      "source": "original kids retelling",
+      "title": "أبو عبيدة بن الجراح",
+      "emoji": "🤲",
+      "paragraphs": [
+        "أبو عبيدة بن الجراح كان من أوائل اللي آمنوا، والنبي ﷺ سماه أمين الأمة.",
+        "كان متواضع، ياكل مع الفقراء، وما يحبش يتفاخر.",
+        "الناس كانت تأمنه على أماناتها، لأنه صادق وما يخونش.",
+        "في كل مهمة كان هادي، ويقدّم مصلحة الناس على نفسه."
+      ],
+      "moral": "الأمانة كنز، واللي الناس تثق فيه يبقى غالي زي أبو عبيدة.",
+      "cast": "Soft pastel children magazine. Humble trustworthy companion silhouette, shared simple meal, sealed cloth bundle of trust, calm Madinah courtyard, no faces, no harsh scenes.",
+      "coverVisual": "Open caring hands around a small trusted bundle in soft daylight, pastel, no text.",
+      "closingVisual": "A peaceful shared table at sunset, everyone equal, warm calm, no text.",
+      "visuals": [
+        "Early believers walking together at dawn with soft hope light, no text.",
+        "A humble meal on the ground shared with poor neighbors, kindness, no text.",
+        "A sealed bundle passed carefully from hand to hand, trust glow, no text.",
+        "A calm helper putting others first on a gentle road, pastel, no text."
+      ]
+    },
+    {
+      "id": "islamic_sad",
+      "kind": "companion",
+      "source": "original kids retelling",
+      "title": "سعد بن أبي وقاص",
+      "emoji": "🎯",
+      "paragraphs": [
+        "سعد بن أبي وقاص أسلم وهو لسه صغير، وكان قلبه ثابت على الخير.",
+        "أمه زعلت وطلبت منه يسيب الإسلام. قال لها بأدب: بحبك يا أمي، بس مش هسيب طاعة ربنا.",
+        "كان شجاع، وأول من رمى سهم في سبيل الله، وربنا كان يستجيب دعوته.",
+        "فضل متواضع، يحب الحق من غير ما يتكبر على حد."
+      ],
+      "moral": "نثبت على الخير بأدب، حتى لو اللي بنحبهم زعلانين.",
+      "cast": "Soft pastel children magazine. Young steady companion silhouette, kind talk with mother at a doorway, a single soft arrow of light toward the sky not at people, answered dua as glowing sky, no injury, no faces.",
+      "coverVisual": "A young silhouette at a home doorway speaking gently with a mother silhouette, warm lamp, pastel, no text.",
+      "closingVisual": "A humble figure under a wide answered-prayer sky of soft stars, calm, no text.",
+      "visuals": [
+        "A young boy silhouette choosing a path of soft light, hopeful dawn, no text.",
+        "A respectful conversation at a doorway, love and firm kindness, no text.",
+        "One glowing arrow of light rising to the sky over a quiet desert, not aimed at anyone, no text.",
+        "Hands raised in a gentle dua under pastel stars, peaceful, no text."
+      ]
+    },
+    {
+      "id": "islamic_abu_dharr",
+      "kind": "companion",
+      "source": "original kids retelling",
+      "title": "أبو ذر الغفاري",
+      "emoji": "💡",
+      "paragraphs": [
+        "أبو ذر الغفاري كان صادق جدًا، حتى قبل ما يسلم، والناس تعرف إنه ما يكذبش.",
+        "سافر يدور على النبي ﷺ، ولما لقاه آمن من أول يوم.",
+        "كان يكره إن حد يكنز الذهب والناس حواليه جعانة، ويحب يعيش بسيط.",
+        "علّمنا إن الصدق أغلى من المال، وإن القلب النضيف أهم من القصر."
+      ],
+      "moral": "نقول الصدق، وما نتكبرش بالفلوس زي أبو ذر.",
+      "cast": "Soft pastel children magazine. Honest simple companion silhouette, long desert road seeking truth, small lamp, plain clothes, coins given away to hungry children, no faces, no anger.",
+      "coverVisual": "A lone honest traveler with a small lamp on a starry desert road, pastel, no text.",
+      "closingVisual": "A simple mat and a water jug under a calm sky, content and bright, no text.",
+      "visuals": [
+        "A truthful speaker silhouette with a soft light at the heart, quiet camp, no text.",
+        "A long hopeful road ending in a gentle guiding glow, no text.",
+        "Coins and bread passed to hungry children, simple clothes, warm kindness, no text.",
+        "A small plain home happier than a far golden palace, pastel contrast, no text."
+      ]
+    },
+    {
+      "id": "islamic_anas",
+      "kind": "companion",
+      "source": "original kids retelling",
+      "title": "أنس بن مالك",
+      "emoji": "🧒",
+      "paragraphs": [
+        "أنس بن مالك كان طفل في المدينة، وأمه أرسلته يخدم النبي ﷺ وهو صغير.",
+        "قعد مع النبي عشر سنين، والنبي ما قال له أبدًا أف، ولا زعله لو غلط.",
+        "أنس شاف حنان النبي مع الأطفال، وإزاي كان يبتسم لهم ويلعب معاهم.",
+        "كبر أنس وصار يعلّم الناس، ويفضل فاكر اللطف ده طول عمره."
+      ],
+      "moral": "نكلم الصغير بلطف، وما نكسفش حد لو غلط.",
+      "cast": "Soft pastel children magazine. Never show the Prophet face or body features. A kind child servant silhouette in Madinah, warm home, play with other children, teaching circle when grown, gentle lamp light, no scolding, no faces.",
+      "coverVisual": "A small child silhouette helping in a warm Madinah home, bread and a soft lamp, no faces, no text.",
+      "closingVisual": "A grown gentle teacher silhouette sharing a story with children under a tree, hopeful, no text.",
+      "visuals": [
+        "A mother silhouette sending a willing child toward a home of kindness, dawn light, no faces, no text.",
+        "Ten soft years as a row of warm lamps in a peaceful house, patience and care, no text.",
+        "Children playing kindly in a courtyard with a distant respectful empty cloak glow, no faces, no text.",
+        "An older kind teacher surrounded by listening children, soft afternoon, no text."
+      ]
     }
   ]
 }

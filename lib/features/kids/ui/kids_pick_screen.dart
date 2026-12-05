@@ -7,6 +7,8 @@ import '../../../core/ui/motion.dart';
 import '../../downloads/logic/downloads_provider.dart';
 import '../../profiles/data/profile.dart';
 import '../../profiles/logic/profiles_provider.dart';
+import '../../meals/logic/lunch_days.dart';
+import '../../meals/ui/lunch_child_screen.dart';
 import '../../settings/logic/app_language_provider.dart';
 import '../games/ui/game_toast.dart';
 import '../games/ui/games_hub_screen.dart';
@@ -84,6 +86,9 @@ class KidsPickScreen extends ConsumerWidget {
     final videos = ref.watch(kidVideosProvider);
     final hasVideos = videos.isNotEmpty;
     final showGames = settings.gamesEnabled;
+    final todayFoods = lunchFoods(
+      ref.watch(lunchDaysProvider)[DateTime.now().weekday] ?? const [],
+    );
 
     return Scaffold(
       body: DecoratedBox(
@@ -136,6 +141,67 @@ class KidsPickScreen extends ConsumerWidget {
                         ),
                       ),
                     ],
+                  ),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 4),
+                child: Pressable(
+                  onTap: () => openLunchChild(context),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFFF4D8),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white, width: 3),
+                    ),
+                    child: Row(
+                      children: [
+                        const Text('🍱', style: TextStyle(fontSize: 28)),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                copy.g(
+                                  'علبة النهاردة',
+                                  'علبة النهاردة',
+                                  'Today’s box',
+                                ),
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                  color: Color(0xFF243047),
+                                ),
+                              ),
+                              Text(
+                                todayFoods.isEmpty
+                                    ? copy.g(
+                                        'ماما لسه محضّرتش العلبة',
+                                        'ماما لسه محضّرش العلبة',
+                                        'Lunch isn’t packed yet',
+                                      )
+                                    : todayFoods
+                                          .map((food) => food.title(copy.isArabic))
+                                          .join(' · '),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF6B6475),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),

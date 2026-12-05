@@ -178,7 +178,7 @@ class _GamesHubScreenState extends ConsumerState<GamesHubScreen> {
         onTap: () => _open(const SnakesGameScreen()),
       ),
       _HubGame(
-        emoji: '🌸',
+        emoji: '❌',
         title: copy.tttGameTitle,
         subtitle: progress.tttWins > 0
             ? copy.gameWinsLabel(progress.tttWins)

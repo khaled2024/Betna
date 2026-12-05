@@ -113,6 +113,10 @@ extension AppCopyUi on AppCopy {
   String get noStoriesYet => t('لسه مفيش حواديت', 'No stories yet');
   String moralLabel(String moral) => t('العبرة: $moral', 'Moral: $moral');
   String get cartoonMagazine => t('مجلة كرتونية', 'Cartoon magazine');
+  String get colorCover => t('لون الغلاف', 'Color the cover');
+  String get colorWithFinger =>
+      t('دوس على الجزء عشان يلون', 'Tap a piece to color it');
+  String get eraser => t('مساحة', 'Eraser');
   String get stopSound => t('إيقاف الصوت', 'Stop audio');
   String get playSound => t('تشغيل الصوت', 'Play audio');
   String get drawingMagazine => t(
@@ -664,13 +668,15 @@ extension AppCopyUi on AppCopy {
   String get tttGameTitle => t('إكس أو', 'X and O');
   String get tttGameSubtitle => t('العب مع ماما أو بابا', 'Play with a parent');
   String tttGameHint(String kid) =>
-      t('$kid وردة، ولي الأمر موجة', '$kid is a flower, parent is a wave');
-  String get tttKidTurn =>
-      pickLang(arF: 'دور البنت', arM: 'دور الطفل', en: 'Kid’s turn');
+      t('$kid ❌، ولي الأمر ⭕', '$kid is ❌, parent is ⭕');
+  String tttKidTurn(bool girl) => girl
+      ? t('دور البنت', "Girl's turn")
+      : t('دور الولد', "Boy's turn");
   String get tttParentTurn =>
       pickLang(arF: 'دور الماما', arM: 'دور ولي الأمر', en: 'Parent’s turn');
-  String get tttKidWin =>
-      pickLang(arF: 'البنت كسبت!', arM: 'الطفل كسب!', en: 'Kid wins!');
+  String tttKidWin(bool girl) => girl
+      ? t('البنت كسبت!', 'Girl wins!')
+      : t('الولد كسب!', 'Boy wins!');
   String get tttParentWin =>
       pickLang(arF: 'الماما كسبت', arM: 'ولي الأمر كسب', en: 'Parent wins');
   String get tttDraw => t('تعادل!', 'A draw!');

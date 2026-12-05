@@ -64,4 +64,6 @@ abstract final class StorageKeys {
   static const assistantChat = 'assistant_chat';
   static const thumbMisses = 'thumb_misses';
   static const prophetStoryStars = 'prophetStoryStars';
+  static const lunchFavorites = 'lunch_favorites';
+  static const lunchDays = 'lunch_days';
 }
