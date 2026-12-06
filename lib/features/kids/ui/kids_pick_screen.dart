@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/dates.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/motion.dart';
 import '../../downloads/logic/downloads_provider.dart';
@@ -87,7 +88,8 @@ class KidsPickScreen extends ConsumerWidget {
     final hasVideos = videos.isNotEmpty;
     final showGames = settings.gamesEnabled;
     final todayFoods = lunchFoods(
-      ref.watch(lunchDaysProvider)[DateTime.now().weekday] ?? const [],
+      ref.watch(lunchDaysProvider)[dateKey(dateOnly(DateTime.now()))] ??
+          const [],
     );
 
     return Scaffold(

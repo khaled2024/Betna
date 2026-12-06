@@ -318,6 +318,7 @@ class _IslamicStoryScreenState extends ConsumerState<IslamicStoryScreen> {
                                     colored: AssetImage(
                                       'assets/islamic_stories/magazines/${item.id}/colored.png',
                                     ),
+                                    id: item.id,
                                   );
                                   return;
                                 }
@@ -330,6 +331,7 @@ class _IslamicStoryScreenState extends ConsumerState<IslamicStoryScreen> {
                                       0,
                                     ),
                                   ),
+                                  id: item.id,
                                 );
                               },
                             ),

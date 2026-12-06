@@ -3,7 +3,9 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:home_helper/core/dates.dart';
 import 'package:home_helper/core/storage/storage.dart';
+import 'package:home_helper/features/meals/logic/lunch_days.dart';
 import 'package:home_helper/core/ui/app_icons.dart';
 import 'package:home_helper/features/meals/ui/lunch_pack_art.dart';
 import 'package:home_helper/features/meals/ui/lunch_pack_screen.dart';
@@ -150,6 +152,10 @@ void main() {
     });
     await tester.pump();
     final saved = Storage.read(StorageKeys.lunchDays) as Map;
-    expect(saved['${DateTime.saturday}'], ['carrot']);
+    final saturday = lunchDateForWeekday(
+      lunchWeekStart(DateTime.now()),
+      DateTime.saturday,
+    );
+    expect(saved[dateKey(saturday)], ['carrot']);
   });
 }

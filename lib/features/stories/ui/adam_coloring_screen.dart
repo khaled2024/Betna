@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/storage/storage.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/motion.dart';
 import '../../settings/logic/app_language_provider.dart';
@@ -47,6 +48,38 @@ class _AdamColoringScreenState extends State<AdamColoringScreen> {
   Color _color = const Color(0xFFE23B3B);
   var _erasing = false;
 
+  String get _key => 'coloring_adam_${widget.title}';
+
+  @override
+  void initState() {
+    super.initState();
+    _restore();
+  }
+
+  /// Restore the user's last saved artwork for this screen, if any.
+  void _restore() {
+    try {
+      final raw = Storage.read(_key);
+      if (raw is! Map) return;
+      raw.forEach((key, value) {
+        if (key is String && value is num) {
+          _fills[key] = Color(value.toInt());
+        }
+      });
+    } catch (_) {
+      // Ignore corrupt saved data; start from a blank canvas.
+    }
+  }
+
+  /// Persist the user's last edit so it can be restored next time.
+  Future<void> _persist() async {
+    try {
+      await Storage.write(_key, _fills.map((k, v) => MapEntry(k, v.toARGB32())));
+    } catch (_) {
+      // Storage may not be ready; saving is best-effort.
+    }
+  }
+
   void _paintPiece(String id) {
     final next = _erasing ? null : _color;
     final before = _fills[id];
@@ -60,6 +93,7 @@ class _AdamColoringScreenState extends State<AdamColoringScreen> {
     if (_history.length > 40) _history.removeAt(0);
     HapticFeedback.selectionClick();
     setState(() {});
+    _persist();
   }
 
   void _undo() {
@@ -81,6 +115,7 @@ class _AdamColoringScreenState extends State<AdamColoringScreen> {
       }
     }
     setState(() {});
+    _persist();
   }
 
   void _clear() {
@@ -88,6 +123,7 @@ class _AdamColoringScreenState extends State<AdamColoringScreen> {
     _history.add(_Undo.clear(_fills));
     _fills.clear();
     setState(() {});
+    _persist();
   }
 
   @override

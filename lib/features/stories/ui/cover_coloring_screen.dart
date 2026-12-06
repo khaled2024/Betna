@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/storage/storage.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/motion.dart';
 import '../../settings/logic/app_language_provider.dart';
@@ -36,6 +37,7 @@ void openCoverColoring(
   bool lineArt = false,
   String? caption,
   ImageProvider? colored,
+  String? id,
 }) {
   Navigator.push(
     context,
@@ -46,6 +48,7 @@ void openCoverColoring(
         lineArt: lineArt,
         caption: caption,
         colored: colored,
+        id: id,
       ),
     ),
   );
@@ -60,6 +63,7 @@ class CoverColoringScreen extends StatefulWidget {
     this.lineArt = false,
     this.caption,
     this.colored,
+    this.id,
   });
 
   final String title;
@@ -67,6 +71,9 @@ class CoverColoringScreen extends StatefulWidget {
   final bool lineArt;
   final String? caption;
   final ImageProvider? colored;
+
+  /// Stable id used as the persistence key. Falls back to [title] when null.
+  final String? id;
 
   @override
   State<CoverColoringScreen> createState() => _CoverColoringScreenState();
@@ -102,12 +109,53 @@ class _CoverColoringScreenState extends State<CoverColoringScreen> {
       final image = await _resolveImage(widget.image);
       final plate = await _samplePlate(image, lineArt: widget.lineArt);
       if (!mounted) return;
+      final paint = Int32List(plate.width * plate.height);
+      _restore(plate, paint);
       setState(() {
         _plate = plate;
-        _paint = Int32List(plate.width * plate.height);
+        _paint = paint;
+        _painted = paint.any((value) => value != 0);
       });
+      await _syncFill();
     } catch (_) {
       if (mounted) setState(() => _failed = true);
+    }
+  }
+
+  String get _key => 'coloring_${widget.id ?? widget.title}';
+
+  /// Restore the user's last saved artwork for this story, if it still fits.
+  void _restore(_Plate plate, Int32List paint) {
+    try {
+      final raw = Storage.read(_key);
+      if (raw is! Map) return;
+      final savedW = raw['w'];
+      final savedH = raw['h'];
+      final savedP = raw['p'];
+      if (savedW != plate.width || savedH != plate.height) return;
+      if (savedP is! List || savedP.length != paint.length) return;
+      for (var i = 0; i < paint.length; i++) {
+        final v = savedP[i];
+        paint[i] = v is num ? v.toInt() : 0;
+      }
+    } catch (_) {
+      // Ignore corrupt saved data; start from a blank canvas.
+    }
+  }
+
+  /// Persist the user's last edit so it can be restored next time.
+  Future<void> _persist() async {
+    final plate = _plate;
+    final paint = _paint;
+    if (plate == null || paint == null) return;
+    try {
+      await Storage.write(_key, {
+        'w': plate.width,
+        'h': plate.height,
+        'p': paint.toList(),
+      });
+    } catch (_) {
+      // Storage may not be ready; saving is best-effort.
     }
   }
 
@@ -165,6 +213,7 @@ class _CoverColoringScreenState extends State<CoverColoringScreen> {
     final paint = _paint;
     if (plate == null || paint == null) return;
     final token = ++_fillToken;
+    _persist();
     if (!_painted) {
       final old = _overlay;
       _overlay = null;

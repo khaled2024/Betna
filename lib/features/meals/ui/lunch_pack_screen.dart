@@ -297,6 +297,7 @@ class _LunchPackScreenState extends ConsumerState<LunchPackScreen>
     if (_packed.isEmpty || _flying != null) return;
     final copy = ref.read(appCopyProvider);
     final saved = ref.read(lunchDaysProvider);
+    final week = lunchWeekStart(DateTime.now());
     final day = await showModalBottomSheet<int>(
       context: context,
       isScrollControlled: true,
@@ -356,7 +357,9 @@ class _LunchPackScreenState extends ConsumerState<LunchPackScreen>
                         key: ValueKey('pack-day-$weekday'),
                         name: copy.weekday(weekday),
                         today: weekday == today,
-                        filled: (saved[weekday] ?? const []).isNotEmpty,
+                        filled: (saved[dateKey(lunchDateForWeekday(week, weekday))] ??
+                                const [])
+                            .isNotEmpty,
                         todayLabel: copy.g('النهاردة', 'النهاردة', 'Today'),
                         emptyLabel: copy.g('فاضي', 'فاضي', 'Empty'),
                         savedLabel: copy.g('متسجل', 'متسجل', 'Saved'),
@@ -371,7 +374,9 @@ class _LunchPackScreenState extends ConsumerState<LunchPackScreen>
       },
     );
     if (day == null || !mounted) return;
-    await ref.read(lunchDaysProvider.notifier).save(day, List.of(_packed));
+    await ref
+        .read(lunchDaysProvider.notifier)
+        .save(lunchDateForWeekday(week, day), List.of(_packed));
     if (!mounted) return;
     showAppToast(
       context,
