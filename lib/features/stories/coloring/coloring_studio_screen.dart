@@ -14,6 +14,7 @@ import '../../../core/ui/motion.dart';
 import '../../kids/logic/stars_provider.dart';
 import '../../settings/logic/app_language_provider.dart';
 import 'coloring_engine.dart';
+import 'coloring_gallery_screen.dart';
 import 'coloring_export.dart';
 import 'coloring_models.dart';
 import 'coloring_palettes.dart';
