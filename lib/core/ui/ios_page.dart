@@ -58,7 +58,18 @@ class IosIconBox extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(size * 0.32)),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [
+            color.withValues(alpha: 0.2),
+            color.withValues(alpha: 0.1),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(size * 0.32),
+        border: Border.all(color: color.withValues(alpha: 0.18), width: 1),
+      ),
       child: Icon(icon, color: color, size: size * 0.56),
     );
   }

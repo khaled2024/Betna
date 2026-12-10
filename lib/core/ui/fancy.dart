@@ -76,30 +76,61 @@ class BentoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = pastel.resolve(context);
-    final border = isDarkOf(context)
+    final dark = isDarkOf(context);
+    final endFill = Color.lerp(
+      tone.fill,
+      dark ? Colors.black : Colors.white,
+      dark ? 0.12 : 0.36,
+    )!;
+    final border = dark
         ? tone.accent.withValues(alpha: 0.28)
-        : Colors.white.withValues(alpha: 0.7);
+        : Colors.white.withValues(alpha: 0.82);
     return Pressable(
       onTap: onTap,
       child: Container(
         height: height,
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          color: tone.fill,
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [tone.fill, endFill],
+          ),
           borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: border, width: 1.5),
+          border: Border.all(color: border, width: 1.4),
           boxShadow: [
-            BoxShadow(color: tone.accent.withValues(alpha: isDarkOf(context) ? 0.2 : 0.12), blurRadius: 20, offset: Offset(0, 8)),
+            BoxShadow(
+              color: tone.accent.withValues(alpha: dark ? 0.22 : 0.13),
+              blurRadius: 22,
+              offset: const Offset(0, 10),
+            ),
           ],
         ),
         child: Stack(
           children: [
             PositionedDirectional(
+              end: -18,
+              bottom: -18,
+              child: IgnorePointer(
+                child: Container(
+                  width: emojiSize * 1.45,
+                  height: emojiSize * 1.45,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: tone.accent.withValues(alpha: dark ? 0.14 : 0.08),
+                  ),
+                ),
+              ),
+            ),
+            PositionedDirectional(
               end: -6,
               bottom: -6,
               child: Transform.rotate(
-                angle: -0.18,
-                child: FloatingMotion(distance: 3, child: EmojiIcon(emoji, size: emojiSize)),
+                angle: -0.16,
+                child: FloatingMotion(
+                  distance: 3,
+                  child: EmojiIcon(emoji, size: emojiSize),
+                ),
               ),
             ),
             Padding(
@@ -192,6 +223,12 @@ class GlowButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final fill = colors?.first ?? brandOf(context);
+    final isNeutral = fill == Colors.white || fill == cardColorOf(context);
+    final gradientColors = isNeutral
+        ? null
+        : (colors != null && colors!.length >= 2)
+        ? colors!
+        : [fill, Color.lerp(fill, Colors.white, 0.16)!];
     final enabled = onTap != null && !loading;
     return Pressable(
       onTap: enabled ? onTap : null,
@@ -201,14 +238,30 @@ class GlowButton extends StatelessWidget {
         child: Container(
           height: height,
           decoration: BoxDecoration(
-            color: fill,
-            borderRadius: BorderRadius.circular(height / 2),
-            border: fill == Colors.white || fill == cardColorOf(context)
-                ? Border.all(color: hairlineOf(context))
-                : null,
-            boxShadow: fill == Colors.white || fill == cardColorOf(context) || onTap == null
+            color: isNeutral ? fill : null,
+            gradient: gradientColors == null
                 ? null
-                : [BoxShadow(color: fill.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 6))],
+                : LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: gradientColors,
+                  ),
+            borderRadius: BorderRadius.circular(height / 2),
+            border: isNeutral
+                ? Border.all(color: hairlineOf(context))
+                : Border.all(
+                    color: Colors.white.withValues(alpha: 0.22),
+                    width: 1,
+                  ),
+            boxShadow: isNeutral || onTap == null
+                ? null
+                : [
+                    BoxShadow(
+                      color: fill.withValues(alpha: 0.34),
+                      blurRadius: 20,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
           ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -344,29 +397,76 @@ class ScreenHeader extends StatelessWidget {
           else
             EntranceAnimation(
               child: Container(
-                constraints: const BoxConstraints(minHeight: 112),
+                constraints: const BoxConstraints(minHeight: 114),
                 clipBehavior: Clip.antiAlias,
                 decoration: BoxDecoration(
-                  color: tone.fill,
-                  borderRadius: BorderRadius.circular(26),
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      tone.fill,
+                      Color.lerp(
+                        tone.fill,
+                        isDarkOf(context) ? Colors.black : Colors.white,
+                        isDarkOf(context) ? 0.12 : 0.35,
+                      )!,
+                    ],
+                  ),
+                  borderRadius: BorderRadius.circular(28),
                   border: Border.all(
                     color: isDarkOf(context)
                         ? tone.accent.withValues(alpha: 0.28)
-                        : Colors.white.withValues(alpha: 0.7),
+                        : Colors.white.withValues(alpha: 0.85),
                     width: 1.5,
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: tone.accent.withValues(
+                        alpha: isDarkOf(context) ? 0.22 : 0.12,
+                      ),
+                      blurRadius: 22,
+                      offset: const Offset(0, 10),
+                    ),
+                  ],
                 ),
                 child: Stack(
                   children: [
                     PositionedDirectional(
+                      end: -22,
+                      bottom: -22,
+                      child: IgnorePointer(
+                        child: Container(
+                          width: 120,
+                          height: 120,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: tone.accent.withValues(
+                              alpha: isDarkOf(context) ? 0.14 : 0.08,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    PositionedDirectional(
                       end: -8,
                       bottom: -10,
                       child: Transform.rotate(
-                        angle: -0.18,
-                        child: FloatingMotion(distance: 3, child: EmojiIcon(emoji!, size: 84)),
+                        angle: -0.16,
+                        child: FloatingMotion(
+                          distance: 3,
+                          child: EmojiIcon(emoji!, size: 84),
+                        ),
                       ),
                     ),
-                    Padding(padding: const EdgeInsetsDirectional.fromSTEB(18, 18, 96, 18), child: texts),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.fromSTEB(
+                        18,
+                        18,
+                        96,
+                        18,
+                      ),
+                      child: texts,
+                    ),
                   ],
                 ),
               ),

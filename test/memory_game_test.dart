@@ -6,15 +6,22 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:home_helper/core/storage/storage.dart';
 import 'package:home_helper/features/kids/data/kid_models.dart';
+import 'package:home_helper/features/kids/games/data/color_game.dart';
 import 'package:home_helper/features/kids/games/data/count_game.dart';
 import 'package:home_helper/features/kids/games/data/find_game.dart';
 import 'package:home_helper/features/kids/games/data/game_progress.dart';
 import 'package:home_helper/features/kids/games/data/memory_game.dart';
+import 'package:home_helper/features/kids/games/data/mole_game.dart';
+import 'package:home_helper/features/kids/games/data/more_game.dart';
+import 'package:home_helper/features/kids/games/data/odd_game.dart';
 import 'package:home_helper/features/kids/games/data/snakes_game.dart';
 import 'package:home_helper/features/kids/games/data/ttt_game.dart';
 import 'package:home_helper/features/kids/games/logic/games_provider.dart';
+import 'package:home_helper/features/kids/games/ui/color_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/games_hub_screen.dart';
 import 'package:home_helper/features/kids/games/ui/memory_game_screen.dart';
+import 'package:home_helper/features/kids/games/ui/more_game_screen.dart';
+import 'package:home_helper/features/kids/games/ui/odd_game_screen.dart';
 
 void main() {
   setUpAll(() async {
@@ -101,6 +108,51 @@ void main() {
       expect(nextGameLevel(3, 3), 2);
     });
 
+    test('mole stays long enough for a child and skips the last hole', () {
+      expect(moleStayFor(0), greaterThanOrEqualTo(3000));
+      expect(moleStayFor(2), greaterThanOrEqualTo(2000));
+      expect(moleGapFor(2), greaterThanOrEqualTo(500));
+      expect(moleHitsFor(2), lessThanOrEqualTo(8));
+      final rng = Random(1);
+      var previous = -1;
+      for (var i = 0; i < 20; i++) {
+        final round = MoleRound.spawn(holes: 9, avoid: previous, random: rng);
+        expect(round.active, isNot(previous));
+        expect(round.active, inInclusiveRange(0, 8));
+        previous = round.active;
+      }
+    });
+
+    test('odd, more, and color puzzles have one clear answer', () {
+      final odd = OddPuzzle.deal(tiles: 4, random: Random(3));
+      expect(odd.tiles, hasLength(4));
+      expect(
+        odd.tiles.where((tile) => tile == odd.tiles[odd.oddIndex]),
+        hasLength(1),
+      );
+      expect(odd.correct(odd.oddIndex), isTrue);
+
+      final more = MorePuzzle.deal(minGap: 3, maxCount: 5, random: Random(4));
+      expect((more.left - more.right).abs(), greaterThanOrEqualTo(3));
+      expect(more.left == more.right, isFalse);
+      final bigger = more.answer == 0 ? more.left : more.right;
+      final smaller = more.answer == 0 ? more.right : more.left;
+      expect(bigger, greaterThan(smaller));
+
+      final color = ColorPuzzle.deal(choices: 3, random: Random(5));
+      expect(color.choices, hasLength(3));
+      expect(
+        color.choices.map((paint) => paint.argb),
+        contains(color.target.argb),
+      );
+      expect(
+        color.choices.indexWhere((paint) => paint.argb == color.target.argb),
+        color.choices.indexWhere(
+          (paint) => color.correct(color.choices.indexOf(paint)),
+        ),
+      );
+    });
+
     test('snakes climb and slide, and tic-tac-toe finds a winner', () {
       final climb = const SnakesBoard(cell: 2).apply(
         const SnakesTurn(roll: 1, from: 2, landed: 3, finalCell: 21, bonus: 21),
@@ -156,12 +208,32 @@ void main() {
       expect(tester.takeException(), isNull);
       await _pumpHub(tester, size);
       expect(tester.takeException(), isNull);
-      expect(find.text('طابق'), findsOneWidget);
-      expect(find.text('عدّ'), findsOneWidget);
-      expect(find.text('دور'), findsOneWidget);
-      expect(find.text('اضرب الخلد'), findsOneWidget);
-      expect(find.text('سلم وتعبان'), findsOneWidget);
-      expect(find.text('إكس أو'), findsOneWidget);
+      for (final title in [
+        'طابق',
+        'عدّ',
+        'دور',
+        'المختلف',
+        'مين أكتر',
+        'اللون',
+        'اضرب الخلد',
+        'سلم وتعبان',
+        'إكس أو',
+      ]) {
+        await tester.scrollUntilVisible(
+          find.text(title),
+          300,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.text(title), findsOneWidget);
+      }
+      await _pump(tester, size, const OddGameScreen(level: 0, seed: 1));
+      expect(tester.takeException(), isNull);
+      await _pump(tester, size, const OddGameScreen(level: 1, seed: 1));
+      expect(tester.takeException(), isNull);
+      await _pump(tester, size, const MoreGameScreen(level: 2, seed: 1));
+      expect(tester.takeException(), isNull);
+      await _pump(tester, size, const ColorGameScreen(level: 2, seed: 1));
+      expect(tester.takeException(), isNull);
       await _pump(tester, size, const MemoryLevelsScreen());
       expect(tester.takeException(), isNull);
       await tester.pump(const Duration(seconds: 1));

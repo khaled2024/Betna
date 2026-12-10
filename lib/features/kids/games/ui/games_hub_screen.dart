@@ -12,20 +12,32 @@ import '../../../profiles/logic/profiles_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
 import '../../logic/kids_providers.dart';
 import '../../logic/stars_provider.dart';
-import '../../ui/pin_dialog.dart';
 import '../../ui/time_up_screen.dart';
+import '../data/color_game.dart';
 import '../data/count_game.dart';
 import '../data/find_game.dart';
 import '../data/game_progress.dart';
 import '../data/memory_game.dart';
 import '../data/mole_game.dart';
+import '../data/more_game.dart';
+import '../data/odd_game.dart';
 import '../logic/games_provider.dart';
+import '../../bedtime/bedtime_gate.dart';
+import '../../bedtime/bedtime_story_screen.dart';
+import 'color_game_screen.dart';
 import 'count_game_screen.dart';
+import 'dress_game_screen.dart';
 import 'find_game_screen.dart';
+import 'letters_game_screen.dart';
+import 'pattern_game_screen.dart';
+import 'puzzle_game_screen.dart';
+import 'more_game_screen.dart';
+import 'odd_game_screen.dart';
 import 'game_toast.dart';
 import 'kids_play_frame.dart';
 import 'memory_game_screen.dart';
 import 'mole_game_screen.dart';
+import 'scavenger_game_screen.dart';
 import 'snakes_game_screen.dart';
 import 'soft_game_route.dart';
 import 'ttt_game_screen.dart';
@@ -69,14 +81,6 @@ class _GamesHubScreenState extends ConsumerState<GamesHubScreen> {
     } catch (_) {}
   }
 
-  Future<void> _exit() async {
-    if (widget.returnToVideos) {
-      Navigator.pop(context);
-      return;
-    }
-    if (await requestParentPin(context, ref) && mounted) Navigator.pop(context);
-  }
-
   bool _timeAllowsPlay() {
     final settings = ref.read(kidSettingsProvider);
     final timeUp = isTimeUp(
@@ -90,6 +94,13 @@ class _GamesHubScreenState extends ConsumerState<GamesHubScreen> {
   }
 
   void _open(Widget screen) {
+    if (bedtimeBlocksPlay(childIndex: ref.read(activeChildIndexProvider))) {
+      Navigator.push(
+        context,
+        softGameRoute(builder: (_) => const BedtimeLockedScreen()),
+      );
+      return;
+    }
     if (!_timeAllowsPlay()) return;
     HapticFeedback.selectionClick();
     Navigator.push(context, softGameRoute(builder: (_) => screen));
@@ -103,6 +114,14 @@ class _GamesHubScreenState extends ConsumerState<GamesHubScreen> {
     final kid = ref.watch(profilesProvider)[ProfileId.kid]!;
 
     final games = <_HubGame>[
+      _HubGame(
+        emoji: '📸',
+        title: copy.t('مستكشف الكاميرا', 'Camera Hunt'),
+        subtitle: copy.t('صوّر الحاجات في الأوضة واكسب نجمة', 'Snap things around you & win stars'),
+        color: const Color(0xFFDCF8E8),
+        banner: const Color(0xFF1F8750),
+        onTap: () => _open(const ScavengerGameScreen()),
+      ),
       _HubGame(
         emoji: '🧩',
         title: copy.matchGameTitle,
@@ -151,6 +170,60 @@ class _GamesHubScreenState extends ConsumerState<GamesHubScreen> {
         ),
       ),
       _HubGame(
+        emoji: '🔍',
+        title: copy.oddGameTitle,
+        subtitle: _progressOr(
+          copy,
+          progress.oddCleared,
+          oddTileCounts.length,
+          copy.oddGameSubtitle,
+        ),
+        color: const Color(0xFFFFE4D6),
+        banner: const Color(0xFFE06A4A),
+        onTap: () => _open(
+          OddGameScreen(
+            level: nextGameLevel(progress.oddCleared, oddTileCounts.length),
+          ),
+        ),
+      ),
+      _HubGame(
+        emoji: '⭐',
+        title: copy.moreGameTitle,
+        subtitle: _progressOr(
+          copy,
+          progress.moreCleared,
+          moreMinGap.length,
+          copy.moreGameSubtitle,
+        ),
+        color: const Color(0xFFE3F8F1),
+        banner: const Color(0xFF3AAA8A),
+        onTap: () => _open(
+          MoreGameScreen(
+            level: nextGameLevel(progress.moreCleared, moreMinGap.length),
+          ),
+        ),
+      ),
+      _HubGame(
+        emoji: '🎨',
+        title: copy.colorGameTitle,
+        subtitle: _progressOr(
+          copy,
+          progress.colorCleared,
+          colorChoiceCounts.length,
+          copy.colorGameSubtitle,
+        ),
+        color: const Color(0xFFF3E8FF),
+        banner: const Color(0xFF7A6AD8),
+        onTap: () => _open(
+          ColorGameScreen(
+            level: nextGameLevel(
+              progress.colorCleared,
+              colorChoiceCounts.length,
+            ),
+          ),
+        ),
+      ),
+      _HubGame(
         emoji: '🐹',
         title: copy.moleGameTitle,
         subtitle: _progressOr(
@@ -166,6 +239,38 @@ class _GamesHubScreenState extends ConsumerState<GamesHubScreen> {
             level: nextGameLevel(progress.moleCleared, moleStayMs.length),
           ),
         ),
+      ),
+      _HubGame(
+        emoji: '✏️',
+        title: copy.t('الحروف', 'Letters'),
+        subtitle: copy.t('ارسم الحرف بإيدك', 'Trace the letter'),
+        color: const Color(0xFFFFF4D2),
+        banner: const Color(0xFFE0A020),
+        onTap: () => _open(const LettersGameScreen()),
+      ),
+      _HubGame(
+        emoji: '🖼️',
+        title: copy.t('البازل', 'Puzzle'),
+        subtitle: copy.t('رجّع الرسمة مكانها', 'Put the picture back'),
+        color: const Color(0xFFE7F0FF),
+        banner: const Color(0xFF4C7FD0),
+        onTap: () => _open(const PuzzleGameScreen()),
+      ),
+      _HubGame(
+        emoji: '👗',
+        title: copy.t('البس الدمية', 'Dress up'),
+        subtitle: copy.t('اختار اللبس', 'Pick the clothes'),
+        color: const Color(0xFFFFE0F2),
+        banner: const Color(0xFFD45C9A),
+        onTap: () => _open(const DressGameScreen()),
+      ),
+      _HubGame(
+        emoji: '🔷',
+        title: copy.t('إيه اللي بعد كده', 'What next'),
+        subtitle: copy.t('كمّل الصف', 'Finish the row'),
+        color: const Color(0xFFE4F4FF),
+        banner: const Color(0xFF3A9AD0),
+        onTap: () => _open(const PatternGameScreen()),
       ),
       _HubGame(
         emoji: '🪜',
@@ -189,98 +294,92 @@ class _GamesHubScreenState extends ConsumerState<GamesHubScreen> {
       ),
     ];
 
-    return PopScope(
-      canPop: widget.returnToVideos,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && !widget.returnToVideos) _exit();
-      },
-      child: Scaffold(
-        body: DecoratedBox(
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [kidsPlaySky, Color(0xFFF8FCFF), kidsPlaySkyDeep],
-            ),
+    return Scaffold(
+      body: DecoratedBox(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [kidsPlaySky, Color(0xFFF8FCFF), kidsPlaySkyDeep],
           ),
-          child: SafeArea(
-            child: Column(
-              children: [
-                EntranceAnimation(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(8, 4, 16, 8),
-                    child: Row(
-                      children: [
-                        IconButton(
-                          onPressed: _exit,
-                          icon: Icon(AppIcons.back, color: accent),
-                          iconSize: 22,
-                          tooltip: copy.g('ارجعي', 'ارجع', 'Back'),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                copy.kidsGamesTitleFor(kid.name),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Color(0xFF243047),
-                                  fontSize: 26,
-                                  fontWeight: FontWeight.w800,
-                                ),
+        ),
+        child: SafeArea(
+          child: Column(
+            children: [
+              EntranceAnimation(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 16, 8),
+                  child: Row(
+                    children: [
+                      IconButton(
+                        onPressed: () => Navigator.pop(context),
+                        icon: Icon(AppIcons.back, color: accent),
+                        iconSize: 22,
+                        tooltip: copy.g('ارجعي', 'ارجع', 'Back'),
+                      ),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              copy.kidsGamesTitleFor(kid.name),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF243047),
+                                fontSize: 26,
+                                fontWeight: FontWeight.w800,
                               ),
-                              Text(
-                                copy.gamesPickSubtitle,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Color(0xFF6B6475),
-                                  fontSize: 15,
-                                  fontWeight: FontWeight.w600,
-                                ),
+                            ),
+                            Text(
+                              copy.gamesPickSubtitle,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Color(0xFF6B6475),
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
                               ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final wide = constraints.maxWidth >= 700;
-                      final columns = wide ? 3 : 2;
-                      return Center(
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 920),
-                          child: GridView.builder(
-                            padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: columns,
-                                  mainAxisSpacing: 14,
-                                  crossAxisSpacing: 14,
-                                  childAspectRatio: wide ? 0.92 : 0.86,
-                                ),
-                            itemCount: games.length,
-                            itemBuilder: (context, index) {
-                              final game = games[index];
-                              return EntranceAnimation(
-                                index: index,
-                                child: _GameCard(game: game),
-                              );
-                            },
-                          ),
+              ),
+              Expanded(
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final wide = constraints.maxWidth >= 700;
+                    final columns = wide ? 3 : 2;
+                    return Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 920),
+                        child: GridView.builder(
+                          padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                mainAxisSpacing: 14,
+                                crossAxisSpacing: 14,
+                                childAspectRatio: wide ? 0.92 : 0.86,
+                              ),
+                          itemCount: games.length,
+                          itemBuilder: (context, index) {
+                            final game = games[index];
+                            return EntranceAnimation(
+                              index: index,
+                              child: _GameCard(game: game),
+                            );
+                          },
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    );
+                  },
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -318,22 +417,34 @@ class _GameCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final lip =
+        Color.lerp(game.banner, const Color(0xFF1A1025), 0.25) ?? game.banner;
     return Pressable(
       onTap: game.onTap,
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Colors.white, game.color],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Colors.white,
+              Color.lerp(game.color, Colors.white, 0.35) ?? game.color,
+              game.color,
+            ],
           ),
           borderRadius: BorderRadius.circular(28),
           border: Border.all(color: Colors.white, width: 3),
           boxShadow: [
+            // Tactile 3D cartridge bottom edge
             BoxShadow(
-              color: game.banner.withValues(alpha: 0.22),
-              blurRadius: 18,
-              offset: const Offset(0, 9),
+              color: lip.withValues(alpha: 0.45),
+              blurRadius: 0,
+              offset: const Offset(0, 6),
+            ),
+            BoxShadow(
+              color: game.banner.withValues(alpha: 0.24),
+              blurRadius: 20,
+              offset: const Offset(0, 12),
             ),
           ],
         ),
@@ -344,22 +455,59 @@ class _GameCard extends StatelessWidget {
               Expanded(
                 child: Stack(
                   children: [
-                    Positioned(
-                      top: -18,
-                      right: -12,
-                      child: Container(
-                        width: 72,
-                        height: 72,
+                    // Soft radial spotlight behind the game icon
+                    Positioned.fill(
+                      child: DecoratedBox(
                         decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: game.banner.withValues(alpha: 0.12),
+                          gradient: RadialGradient(
+                            center: const Alignment(0, 0.05),
+                            radius: 0.72,
+                            colors: [
+                              Colors.white.withValues(alpha: 0.9),
+                              game.banner.withValues(alpha: 0.06),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    // Top glossy highlight streak
+                    Positioned(
+                      top: 8,
+                      left: 16,
+                      right: 16,
+                      height: 12,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(99),
+                          gradient: LinearGradient(
+                            colors: [
+                              Colors.white.withValues(alpha: 0.75),
+                              Colors.white.withValues(alpha: 0),
+                            ],
+                          ),
                         ),
                       ),
                     ),
                     Center(
                       child: FloatingMotion(
                         distance: 5,
-                        child: EmojiIcon(game.emoji, size: 64),
+                        child: Container(
+                          width: 82,
+                          height: 82,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: Colors.white.withValues(alpha: 0.75),
+                            boxShadow: [
+                              BoxShadow(
+                                color: game.banner.withValues(alpha: 0.2),
+                                blurRadius: 16,
+                                offset: const Offset(0, 6),
+                              ),
+                            ],
+                          ),
+                          alignment: Alignment.center,
+                          child: EmojiIcon(game.emoji, size: 54),
+                        ),
                       ),
                     ),
                   ],
@@ -368,18 +516,19 @@ class _GameCard extends StatelessWidget {
               DecoratedBox(
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [game.banner.withValues(alpha: 0.88), game.banner],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [
+                      Color.lerp(game.banner, Colors.white, 0.08) ?? game.banner,
+                      game.banner,
+                      lip,
+                    ],
                   ),
                 ),
                 child: SizedBox(
                   width: double.infinity,
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 10,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(10, 10, 10, 11),
                     child: Column(
                       children: [
                         Text(
@@ -389,19 +538,20 @@ class _GameCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             color: Colors.white,
-                            fontSize: 18,
-                            fontWeight: FontWeight.w800,
+                            fontSize: 17,
+                            fontWeight: FontWeight.w900,
                           ),
                         ),
+                        const SizedBox(height: 2),
                         Text(
                           game.subtitle,
                           textAlign: TextAlign.center,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: Colors.white.withValues(alpha: 0.88),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withValues(alpha: 0.9),
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],

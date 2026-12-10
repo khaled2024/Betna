@@ -32,12 +32,22 @@ class _TodayCard extends StatelessWidget {
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(28),
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: AlignmentDirectional.topStart,
             end: AlignmentDirectional.bottomEnd,
-            colors: momGradient,
+            colors: brandGradientOf(context),
           ),
-          boxShadow: [BoxShadow(color: brandOf(context).withValues(alpha: 0.3), blurRadius: 24, offset: Offset(0, 10))],
+          border: Border.all(
+            color: Colors.white.withValues(alpha: 0.24),
+            width: 1.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: brandOf(context).withValues(alpha: 0.32),
+              blurRadius: 26,
+              offset: const Offset(0, 12),
+            ),
+          ],
         ),
         child: Stack(
           children: [
@@ -170,7 +180,7 @@ class _HeroChip extends StatelessWidget {
   }
 }
 
-/// Pink block with today's numbers for the kid and the three PIN-protected shortcuts.
+/// Elevated per-child summary card with today's numbers and PIN-protected shortcuts.
 class _KidCorner extends StatelessWidget {
   const _KidCorner({
     required this.copy,
@@ -195,61 +205,183 @@ class _KidCorner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accent = kid.accent;
-    final soft = Color.lerp(accent, Colors.white, 0.28) ?? accent;
+    final dark = isDarkOf(context);
+    final deep = Color.lerp(accent, const Color(0xFF1A1025), 0.14) ?? accent;
+    final bright = Color.lerp(accent, Colors.white, 0.16) ?? accent;
+
     return Container(
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
+        color: cardColorOf(context),
         borderRadius: BorderRadius.circular(28),
-        gradient: LinearGradient(
-          begin: AlignmentDirectional.topStart,
-          end: AlignmentDirectional.bottomEnd,
-          colors: [accent, soft],
+        border: Border.all(
+          color: accent.withValues(alpha: dark ? 0.35 : 0.2),
+          width: 1.3,
         ),
-        boxShadow: [BoxShadow(color: accent.withValues(alpha: 0.28), blurRadius: 24, offset: const Offset(0, 10))],
+        boxShadow: [
+          BoxShadow(
+            color: accent.withValues(alpha: dark ? 0.18 : 0.14),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
       ),
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const PositionedDirectional(end: -30, top: -40, child: _Bubble(size: 140)),
+          // Vibrant header banner with avatar & lock pill
+          Pressable(
+            onTap: onVideos,
+            child: Container(
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: AlignmentDirectional.topStart,
+                  end: AlignmentDirectional.bottomEnd,
+                  colors: [deep, accent, bright],
+                ),
+              ),
+              child: Stack(
+                children: [
+                  const PositionedDirectional(
+                    end: -24,
+                    top: -34,
+                    child: _Bubble(size: 118),
+                  ),
+                  const PositionedDirectional(
+                    start: -18,
+                    bottom: -44,
+                    child: _Bubble(size: 86),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(2.5),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            boxShadow: [
+                              BoxShadow(
+                                color: Colors.black.withValues(alpha: 0.14),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
+                          child: AvatarView(
+                            profile: kid,
+                            size: 48,
+                            color: accent,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                copy.todayWithKid(kid.name),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w900,
+                                  height: 1.15,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2.5,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(99),
+                                ),
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(
+                                      AppIcons.lock,
+                                      size: 11,
+                                      color: Colors.white,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        copy.kidCornerLocked,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Container(
+                          width: 34,
+                          height: 34,
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.22),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            AppIcons.forward,
+                            size: 15,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+
+          // Crisp body with high-contrast stats + action button
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Row(
                   children: [
-                    Container(
-                      padding: const EdgeInsets.all(3),
-                      decoration: BoxDecoration(color: cardColorOf(context), shape: BoxShape.circle),
-                      child: AvatarView(profile: kid, size: 46, color: accent),
+                    _KidStat(
+                      emoji: '⭐',
+                      value: '$stars',
+                      label: copy.starLabel,
+                      tint: const Color(0xFFF59E0B),
+                      onTap: onStars,
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            copy.todayWithKid(kid.name),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.w800),
-                          ),
-                          Text(
-                            copy.kidCornerLocked,
-                            style: TextStyle(color: Colors.white.withValues(alpha: 0.85), fontSize: 12),
-                          ),
-                        ],
-                      ),
+                    const SizedBox(width: 8),
+                    _KidStat(
+                      emoji: '⏳',
+                      value: '$watchedMinutes',
+                      label: copy.watchMinutesLabel,
+                      tint: const Color(0xFF6366F1),
+                      onTap: onVideos,
                     ),
-                  ],
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    _KidStat(emoji: '⭐', value: '$stars', label: copy.starLabel, onTap: onStars),
                     const SizedBox(width: 8),
-                    _KidStat(emoji: '⏳', value: '$watchedMinutes', label: copy.watchMinutesLabel, onTap: onVideos),
-                    const SizedBox(width: 8),
-                    _KidStat(emoji: '🎬', value: '$videos', label: copy.videoLabel, onTap: onVideos),
+                    _KidStat(
+                      emoji: '🎬',
+                      value: '$videos',
+                      label: copy.videoLabel,
+                      tint: accent,
+                      onTap: onVideos,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -257,18 +389,29 @@ class _KidCorner extends StatelessWidget {
                   onTap: onSearch,
                   child: Container(
                     height: 46,
-                    decoration: BoxDecoration(color: cardColorOf(context), borderRadius: BorderRadius.circular(23)),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    decoration: BoxDecoration(
+                      color: accent.withValues(alpha: dark ? 0.2 : 0.11),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: accent.withValues(alpha: dark ? 0.45 : 0.28),
+                      ),
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(AppIcons.search, color: accent, size: 20),
+                        Icon(AppIcons.search, color: accent, size: 19),
                         const SizedBox(width: 8),
                         Flexible(
                           child: Text(
                             copy.searchAddYoutube,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: accent, fontSize: 14, fontWeight: FontWeight.w800),
+                            style: TextStyle(
+                              color: accent,
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                            ),
                           ),
                         ),
                       ],
@@ -285,34 +428,59 @@ class _KidCorner extends StatelessWidget {
 }
 
 class _KidStat extends StatelessWidget {
-  const _KidStat({required this.emoji, required this.value, required this.label, required this.onTap});
+  const _KidStat({
+    required this.emoji,
+    required this.value,
+    required this.label,
+    required this.tint,
+    required this.onTap,
+  });
 
   final String emoji;
   final String value;
   final String label;
+  final Color tint;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     return Expanded(
       child: Pressable(
         onTap: onTap,
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 12),
+          padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 6),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.2),
+            color: tint.withValues(alpha: dark ? 0.14 : 0.08),
             borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: tint.withValues(alpha: dark ? 0.28 : 0.16),
+            ),
           ),
           child: Column(
             children: [
-              EmojiIcon(emoji, size: 24),
+              EmojiIcon(emoji, size: 22),
               const SizedBox(height: 6),
               Text(
                 value,
-                style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.w800, height: 1),
+                style: TextStyle(
+                  color: inkOf(context),
+                  fontSize: 20,
+                  fontWeight: FontWeight.w900,
+                  height: 1,
+                ),
               ),
-              const SizedBox(height: 2),
-              Text(label, style: TextStyle(color: Colors.white.withValues(alpha: 0.9), fontSize: 12)),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: mutedInkOf(context),
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
             ],
           ),
         ),

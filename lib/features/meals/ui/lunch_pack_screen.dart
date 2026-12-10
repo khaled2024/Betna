@@ -16,13 +16,18 @@ import '../../settings/logic/app_language_provider.dart';
 import '../logic/lunch_days.dart';
 import 'lunch_pack_art.dart';
 
-void openLunchPack(BuildContext context, {List<PackFood> foods = const []}) {
+void openLunchPack(
+  BuildContext context, {
+  List<PackFood> foods = const [],
+  DateTime? targetDate,
+}) {
   Navigator.push(
     context,
     PageRouteBuilder<void>(
       transitionDuration: const Duration(milliseconds: 460),
       reverseTransitionDuration: const Duration(milliseconds: 320),
-      pageBuilder: (_, _, _) => LunchPackScreen(initialFoods: foods),
+      pageBuilder: (_, _, _) =>
+          LunchPackScreen(initialFoods: foods, targetDate: targetDate),
       transitionsBuilder: (_, animation, _, child) {
         final curved = CurvedAnimation(
           parent: animation,
@@ -41,9 +46,14 @@ void openLunchPack(BuildContext context, {List<PackFood> foods = const []}) {
 }
 
 class LunchPackScreen extends ConsumerStatefulWidget {
-  const LunchPackScreen({super.key, this.initialFoods = const []});
+  const LunchPackScreen({
+    super.key,
+    this.initialFoods = const [],
+    this.targetDate,
+  });
 
   final List<PackFood> initialFoods;
+  final DateTime? targetDate;
 
   @override
   ConsumerState<LunchPackScreen> createState() => _LunchPackScreenState();
@@ -61,7 +71,8 @@ class _LunchPackScreenState extends ConsumerState<LunchPackScreen>
   };
   PackFood? _flying;
   LunchCorner? _blocked;
-  var _cutBuzzed = false;
+  LunchCorner _activeCorner = LunchCorner.veg;
+  var _chopCount = 0;
 
   @override
   void initState() {
@@ -134,9 +145,22 @@ class _LunchPackScreenState extends ConsumerState<LunchPackScreen>
   }
 
   void _onTick() {
-    if (_cutBuzzed || _flying == null || _motion.value < 0.3) return;
-    _cutBuzzed = true;
-    HapticFeedback.mediumImpact();
+    if (_flying == null) return;
+    final t = _motion.value;
+    // Sync haptic feedback with the 3 knife chops + soft landing
+    if (_chopCount == 0 && t >= 0.22) {
+      _chopCount = 1;
+      HapticFeedback.mediumImpact();
+    } else if (_chopCount == 1 && t >= 0.33) {
+      _chopCount = 2;
+      HapticFeedback.mediumImpact();
+    } else if (_chopCount == 2 && t >= 0.45) {
+      _chopCount = 3;
+      HapticFeedback.heavyImpact();
+    } else if (_chopCount == 3 && t >= 0.92) {
+      _chopCount = 4;
+      HapticFeedback.lightImpact();
+    }
   }
 
   void _onStatus(AnimationStatus status) {
@@ -167,7 +191,7 @@ class _LunchPackScreenState extends ConsumerState<LunchPackScreen>
     }
     setState(() {
       _flying = food;
-      _cutBuzzed = false;
+      _chopCount = 0;
       _blocked = null;
     });
     _motion.forward(from: 0);
@@ -290,6 +314,27 @@ class _LunchPackScreenState extends ConsumerState<LunchPackScreen>
           },
         );
       },
+    );
+  }
+
+  Future<void> _saveToTargetDate() async {
+    final target = widget.targetDate;
+    if (target == null || _packed.isEmpty || _flying != null) return;
+    final copy = ref.read(appCopyProvider);
+    HapticFeedback.mediumImpact();
+    await ref
+        .read(lunchDaysProvider.notifier)
+        .save(target, List.of(_packed));
+    if (!mounted) return;
+    showAppToast(
+      context,
+      copy.g(
+        'اتحفظت علبة ${copy.weekday(target.weekday)} 🍱',
+        'اتحفظت علبة ${copy.weekday(target.weekday)} 🍱',
+        'Saved for ${copy.weekday(target.weekday)} 🍱',
+      ),
+      icon: AppIcons.check,
+      celebrate: true,
     );
   }
 
@@ -452,131 +497,218 @@ class _LunchPackScreenState extends ConsumerState<LunchPackScreen>
     final kidName = ref.watch(profilesProvider)[ProfileId.kid]!.name;
 
     return Scaffold(
-      body: Column(
-        children: [
-          ScreenHeader(
-            title: copy.g('رتّبي العلبة', 'رتّب العلبة', 'Pack the box'),
-            subtitle: copy.g(
-              'المكوّن يتقطّع ويروح لركنه',
-              'المكوّن يتقطع ويروح لركنه',
-              'Each ingredient is cut and lands in its corner',
-            ),
-            trailing: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                AnimatedBuilder(
-                  animation: _lid,
-                  builder: (context, _) {
-                    final shut = _lid.value < 0.5;
-                    return CircleIconButton(
-                      key: const ValueKey('pack-lid'),
-                      icon: shut ? AppIcons.unlock : AppIcons.lock,
+      body: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: dark
+                ? [pageBgOf(context), pageBgOf(context)]
+                : const [
+                    Color(0xFFFFFAF4),
+                    Color(0xFFFFF1E4),
+                    Color(0xFFFFF8F2),
+                  ],
+          ),
+        ),
+        child: Column(
+          children: [
+            ScreenHeader(
+              title: copy.g('رتّبي العلبة 🍱', 'رتّب العلبة 🍱', 'Pack the box 🍱'),
+              subtitle: widget.targetDate != null
+                  ? copy.t(
+                      '${copy.weekday(widget.targetDate!.weekday)} • ${shortDate(widget.targetDate!)}',
+                      '${copy.weekday(widget.targetDate!.weekday)} • ${shortDate(widget.targetDate!)}',
+                    )
+                  : copy.g(
+                      'المكوّن يتقطّع ويروح لركنه',
+                      'المكوّن يتقطع ويروح لركنه',
+                      'Each ingredient is cut and lands in its corner',
+                    ),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AnimatedBuilder(
+                    animation: _lid,
+                    builder: (context, _) {
+                      final shut = _lid.value < 0.5;
+                      return CircleIconButton(
+                        key: const ValueKey('pack-lid'),
+                        icon: shut ? AppIcons.unlock : AppIcons.lock,
+                        color: foodColor,
+                        label: shut
+                            ? copy.g('افتحي العلبة', 'افتح العلبة', 'Open the box')
+                            : copy.g(
+                                'اقفلي العلبة',
+                                'اقفل العلبة',
+                                'Close the box',
+                              ),
+                        onTap: _toggleLid,
+                      );
+                    },
+                  ),
+                  if (_packed.isNotEmpty && _flying == null) ...[
+                    const SizedBox(width: 8),
+                    CircleIconButton(
+                      key: const ValueKey('pack-save'),
+                      icon: AppIcons.calendar,
                       color: foodColor,
-                      label: shut
-                          ? copy.g('افتحي العلبة', 'افتح العلبة', 'Open the box')
-                          : copy.g(
-                              'اقفلي العلبة',
-                              'اقفل العلبة',
-                              'Close the box',
+                      label: copy.g('احفظيها ليوم', 'احفظها ليوم', 'Save for a day'),
+                      onTap: _saveForDay,
+                    ),
+                  ],
+                  if (canClear) ...[
+                    const SizedBox(width: 8),
+                    CircleIconButton(
+                      icon: AppIcons.trash,
+                      color: foodColor,
+                      label: copy.g('فضي العلبة', 'امسح العلبة', 'Empty the box'),
+                      onTap: _clear,
+                    ),
+                  ],
+                ],
+              ),
+            ),
+
+            // Compact live status + 4-corner balance pill
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 6),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                decoration: BoxDecoration(
+                  color: dark
+                      ? cardColorOf(context)
+                      : Colors.white.withValues(alpha: 0.9),
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(
+                    color: _flying != null
+                        ? foodColor.withValues(alpha: 0.45)
+                        : foodColor.withValues(alpha: 0.14),
+                  ),
+                  boxShadow: softShadowOf(context),
+                ),
+                child: Row(
+                  children: [
+                    Icon(
+                      _flying != null
+                          ? Icons.content_cut_rounded
+                          : _packed.isEmpty
+                          ? Icons.touch_app_rounded
+                          : Icons.auto_awesome_rounded,
+                      size: 16,
+                      color: foodColor,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _status(arabic, copy.g),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w800,
+                          color: _flying == null ? inkOf(context) : foodColor,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        for (final corner in LunchCorner.values)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: AnimatedContainer(
+                              duration: const Duration(milliseconds: 220),
+                              width: _packed.any((f) => f.corner == corner)
+                                  ? 14
+                                  : 7,
+                              height: 7,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(99),
+                                color: _packed.any((f) => f.corner == corner)
+                                    ? corner.ink(dark)
+                                    : hairlineOf(context),
+                              ),
                             ),
-                      onTap: _toggleLid,
+                          ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Hero Bento Box
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final room = math.min(24.0, constraints.maxHeight * 0.06);
+                    final height = math.min(
+                      math.max(0.0, constraints.maxHeight - room),
+                      constraints.maxWidth * 1.45,
+                    );
+                    return Center(
+                      child: SizedBox(
+                        width: constraints.maxWidth,
+                        height: height,
+                        child: _BentoBox(
+                          packed: _packed,
+                          flying: _flying,
+                          motion: _motion,
+                          lid: _lidMotion,
+                          reveal: _reveal,
+                          arabic: arabic,
+                          dark: dark,
+                          name: kidName,
+                          activeCorner: _activeCorner,
+                          onSelectCorner: (c) {
+                            HapticFeedback.selectionClick();
+                            setState(() => _activeCorner = c);
+                          },
+                          onMore: (c) {
+                            setState(() => _activeCorner = c);
+                            _openExtras(c);
+                          },
+                          onRemove: _remove,
+                        ),
+                      ),
                     );
                   },
                 ),
-                if (_packed.isNotEmpty && _flying == null) ...[
-                  const SizedBox(width: 8),
-                  CircleIconButton(
-                    key: const ValueKey('pack-save'),
-                    icon: AppIcons.calendar,
-                    color: foodColor,
-                    label: copy.g('احفظيها ليوم', 'احفظها ليوم', 'Save for a day'),
-                    onTap: _saveForDay,
-                  ),
-                ],
-                if (canClear) ...[
-                  const SizedBox(width: 8),
-                  CircleIconButton(
-                    icon: AppIcons.trash,
-                    color: foodColor,
-                    label: copy.g('فضي العلبة', 'امسح العلبة', 'Empty the box'),
-                    onTap: _clear,
-                  ),
-                ],
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
-            child: Text(
-              _status(arabic, copy.g),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w800,
-                color: _flying == null ? inkOf(context) : foodColor,
               ),
             ),
-          ),
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final room = math.min(36.0, constraints.maxHeight * 0.1);
-                  final height = math.min(
-                    math.max(0.0, constraints.maxHeight - room),
-                    constraints.maxWidth * 1.55,
-                  );
-                  return Align(
-                    alignment: Alignment.bottomCenter,
-                    child: SizedBox(
-                      width: constraints.maxWidth,
-                      height: height,
-                      child: _BentoBox(
-                        packed: _packed,
-                        flying: _flying,
-                        motion: _motion,
-                        lid: _lidMotion,
-                        reveal: _reveal,
-                        arabic: arabic,
-                        dark: dark,
-                        name: kidName,
-                        onRemove: _remove,
-                      ),
+
+            // Modern Tabbed Ingredient Dock
+            _IngredientDock(
+              activeCorner: _activeCorner,
+              shown: _shown,
+              packed: _packed,
+              flying: _flying,
+              arabic: arabic,
+              dark: dark,
+              targetDate: widget.targetDate,
+              saveLabel: widget.targetDate == null
+                  ? null
+                  : copy.g(
+                      'احفظي علبة ${copy.weekday(widget.targetDate!.weekday)} ✓',
+                      'احفظ علبة ${copy.weekday(widget.targetDate!.weekday)} ✓',
+                      'Save ${copy.weekday(widget.targetDate!.weekday)}’s box ✓',
                     ),
-                  );
-                },
-              ),
+              moreLabel: copy.t('المزيد', 'More'),
+              onSelectCorner: (c) {
+                HapticFeedback.selectionClick();
+                setState(() => _activeCorner = c);
+              },
+              onAdd: _add,
+              onRemove: _remove,
+              onMore: () => _openExtras(_activeCorner),
+              onSaveTarget: _saveToTargetDate,
             ),
-          ),
-          const SizedBox(height: 8),
-          Padding(
-            padding: EdgeInsets.fromLTRB(
-              12,
-              0,
-              12,
-              MediaQuery.paddingOf(context).bottom + 10,
-            ),
-            child: Column(
-              children: [
-                for (final corner in LunchCorner.values) ...[
-                  const SizedBox(height: 6),
-                  _CornerRow(
-                    corner: corner,
-                    foods: _shown[corner]!,
-                    arabic: arabic,
-                    dark: dark,
-                    packed: _packed,
-                    flying: _flying,
-                    onAdd: _add,
-                    onRemove: _remove,
-                    onMore: () => _openExtras(corner),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -592,6 +724,9 @@ class _BentoBox extends StatelessWidget {
     required this.arabic,
     required this.dark,
     required this.name,
+    required this.activeCorner,
+    required this.onSelectCorner,
+    required this.onMore,
     required this.onRemove,
   });
 
@@ -603,6 +738,9 @@ class _BentoBox extends StatelessWidget {
   final bool arabic;
   final bool dark;
   final String name;
+  final LunchCorner activeCorner;
+  final ValueChanged<LunchCorner> onSelectCorner;
+  final ValueChanged<LunchCorner> onMore;
   final ValueChanged<PackFood> onRemove;
 
   @override
@@ -621,33 +759,92 @@ class _BentoBox extends StatelessWidget {
             return Stack(
               clipBehavior: Clip.none,
               children: [
-            Positioned.fill(
-              child: CustomPaint(
-                painter: BentoPainter(
-                  layout: layout,
-                  packed: List<PackFood>.of(packed),
-                  dark: dark,
-                  incoming: flying,
-                  stamp: FoodArt.stamp,
-                  reveal: reveal.value,
-                ),
-              ),
-            ),
-            for (final corner in LunchCorner.values)
-              Positioned(
-                left: layout.well(corner).left + 8,
-                top: layout.well(corner).top + 5,
-                width: layout.well(corner).width - 16,
-                child: Text(
-                  corner.label(arabic),
-                  textAlign: TextAlign.start,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: corner.ink(dark),
+                Positioned.fill(
+                  child: CustomPaint(
+                    painter: BentoPainter(
+                      layout: layout,
+                      packed: List<PackFood>.of(packed),
+                      dark: dark,
+                      incoming: flying,
+                      stamp: FoodArt.stamp,
+                      reveal: reveal.value,
+                    ),
                   ),
                 ),
-              ),
+                // Tapping a compartment selects its tab; active compartment gets a subtle glow border
+                for (final corner in LunchCorner.values)
+                  Positioned.fromRect(
+                    rect: layout.well(corner),
+                    child: GestureDetector(
+                      onTap: () => onSelectCorner(corner),
+                      behavior: HitTestBehavior.translucent,
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 200),
+                        decoration: BoxDecoration(
+                          borderRadius:
+                              BorderRadius.circular(BentoLayout.wellRadius),
+                          border: Border.all(
+                            color: corner == activeCorner
+                                ? corner.ink(dark).withValues(alpha: 0.45)
+                                : Colors.transparent,
+                            width: 2,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                // Corner pill label + quick "+" button on each compartment
+                for (final corner in LunchCorner.values)
+                  Positioned(
+                    left: layout.well(corner).left + 7,
+                    top: layout.well(corner).top + 6,
+                    width: layout.well(corner).width - 14,
+                    child: Row(
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: (dark ? Colors.black : Colors.white)
+                                .withValues(alpha: 0.78),
+                            borderRadius: BorderRadius.circular(99),
+                          ),
+                          child: Text(
+                            corner.label(arabic),
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w900,
+                              color: corner.ink(dark),
+                            ),
+                          ),
+                        ),
+                        const Spacer(),
+                        GestureDetector(
+                          key: ValueKey('pack-add-${corner.name}'),
+                          onTap: flying == null ? () => onMore(corner) : null,
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            decoration: BoxDecoration(
+                              color: (dark ? Colors.black : Colors.white)
+                                  .withValues(alpha: 0.85),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: corner.ink(dark).withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Icon(
+                              AppIcons.add,
+                              size: 14,
+                              color: corner.ink(dark),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
             if (flying == null)
               for (final food in packed)
                 Positioned.fromRect(
@@ -710,115 +907,350 @@ class _BentoBox extends StatelessWidget {
   }
 }
 
-class _CornerRow extends StatelessWidget {
-  const _CornerRow({
-    required this.corner,
-    required this.foods,
-    required this.arabic,
-    required this.dark,
+String _cornerEmoji(LunchCorner corner) => switch (corner) {
+  LunchCorner.veg => '🥒',
+  LunchCorner.fruit => '🍓',
+  LunchCorner.protein => '🧀',
+  LunchCorner.carb => '🍞',
+};
+
+class _IngredientDock extends StatelessWidget {
+  const _IngredientDock({
+    required this.activeCorner,
+    required this.shown,
     required this.packed,
     required this.flying,
+    required this.arabic,
+    required this.dark,
+    required this.targetDate,
+    required this.saveLabel,
+    required this.moreLabel,
+    required this.onSelectCorner,
     required this.onAdd,
     required this.onRemove,
     required this.onMore,
+    required this.onSaveTarget,
   });
 
-  final LunchCorner corner;
-  final List<PackFood> foods;
-  final bool arabic;
-  final bool dark;
+  final LunchCorner activeCorner;
+  final Map<LunchCorner, List<PackFood>> shown;
   final List<PackFood> packed;
   final PackFood? flying;
+  final bool arabic;
+  final bool dark;
+  final DateTime? targetDate;
+  final String? saveLabel;
+  final String moreLabel;
+  final ValueChanged<LunchCorner> onSelectCorner;
   final ValueChanged<PackFood> onAdd;
   final ValueChanged<PackFood> onRemove;
   final VoidCallback onMore;
+  final VoidCallback onSaveTarget;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Container(
-          width: 4,
-          height: 28,
-          decoration: BoxDecoration(
-            color: corner.ink(dark),
-            borderRadius: BorderRadius.circular(4),
+    final foods = shown[activeCorner]!;
+    final tone = activeCorner.ink(dark);
+    final showSave =
+        targetDate != null && saveLabel != null && packed.isNotEmpty && flying == null;
+
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        14,
+        12,
+        14,
+        MediaQuery.paddingOf(context).bottom + 12,
+      ),
+      decoration: BoxDecoration(
+        color: cardColorOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: dark ? 0.3 : 0.08),
+            blurRadius: 24,
+            offset: const Offset(0, -6),
           ),
-        ),
-        const SizedBox(width: 6),
-        Expanded(
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // 4 Category Tabs
+          Row(
+            children: [
+              for (var i = 0; i < LunchCorner.values.length; i++) ...[
+                if (i > 0) const SizedBox(width: 6),
+                Expanded(
+                  child: Builder(
+                    builder: (context) {
+                      final c = LunchCorner.values[i];
+                      final selected = c == activeCorner;
+                      final count = packed.where((f) => f.corner == c).length;
+                      final cInk = c.ink(dark);
+                      return Pressable(
+                        onTap: () => onSelectCorner(c),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 180),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 8,
+                          ),
+                          decoration: BoxDecoration(
+                            color: selected
+                                ? c.well(dark)
+                                : (dark
+                                      ? Colors.white.withValues(alpha: 0.04)
+                                      : const Color(0xFFF7F4F0)),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: selected
+                                  ? cInk.withValues(alpha: 0.7)
+                                  : Colors.transparent,
+                              width: 1.5,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              Text(
+                                _cornerEmoji(c),
+                                style: const TextStyle(fontSize: 14),
+                              ),
+                              const SizedBox(width: 4),
+                              Flexible(
+                                child: Text(
+                                  c.label(arabic),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w800,
+                                    color: selected ? cInk : mutedInkOf(context),
+                                  ),
+                                ),
+                              ),
+                              if (count > 0) ...[
+                                const SizedBox(width: 3),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 5,
+                                    vertical: 1,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: cInk,
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Text(
+                                    '$count',
+                                    style: const TextStyle(
+                                      color: Colors.white,
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.w900,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ],
+          ),
+          const SizedBox(height: 12),
+
+          // Tactile horizontal ingredient cards
+          SizedBox(
+            height: 86,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
               children: [
                 for (final food in foods)
                   Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 6),
-                    child: SizedBox(
-                      width: 108,
-                      child: _FoodChip(
-                        food: food,
-                        arabic: arabic,
-                        dark: dark,
-                        done: packed.contains(food),
-                        dimmed: flying != null && flying != food,
-                        onTap: flying != null && flying != food
-                            ? null
-                            : () {
-                                if (flying == food || packed.contains(food)) {
-                                  onRemove(food);
-                                } else {
-                                  onAdd(food);
-                                }
-                              },
+                    padding: const EdgeInsetsDirectional.only(end: 8),
+                    child: _FoodCard(
+                      food: food,
+                      arabic: arabic,
+                      dark: dark,
+                      done: packed.contains(food),
+                      dimmed: flying != null && flying != food,
+                      onTap: flying != null && flying != food
+                          ? null
+                          : () {
+                              if (flying == food || packed.contains(food)) {
+                                onRemove(food);
+                              } else {
+                                onAdd(food);
+                              }
+                            },
+                    ),
+                  ),
+                Opacity(
+                  opacity: flying == null ? 1 : 0.45,
+                  child: Pressable(
+                    onTap: flying == null ? onMore : null,
+                    child: Container(
+                      width: 74,
+                      decoration: BoxDecoration(
+                        color: activeCorner.well(dark).withValues(alpha: 0.65),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(
+                          color: tone.withValues(alpha: 0.45),
+                          width: 1.4,
+                        ),
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Icon(AppIcons.add, size: 24, color: tone),
+                          const SizedBox(height: 4),
+                          Text(
+                            moreLabel,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w800,
+                              color: tone,
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                   ),
+                ),
               ],
             ),
           ),
-        ),
-        _MoreButton(
-          corner: corner,
-          dark: dark,
-          enabled: flying == null,
-          onTap: onMore,
-        ),
-      ],
+
+          // Built-in 1-tap Save CTA when opened for a specific day
+          if (showSave) ...[
+            const SizedBox(height: 12),
+            Pressable(
+              onTap: onSaveTarget,
+              child: Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFC2532A), Color(0xFFE87E45)],
+                  ),
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x2EC2532A),
+                      blurRadius: 12,
+                      offset: Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Text(
+                  saveLabel!,
+                  textAlign: TextAlign.center,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
 
-class _MoreButton extends StatelessWidget {
-  const _MoreButton({
-    required this.corner,
+class _FoodCard extends StatelessWidget {
+  const _FoodCard({
+    required this.food,
+    required this.arabic,
     required this.dark,
-    required this.enabled,
+    required this.done,
+    required this.dimmed,
     required this.onTap,
   });
 
-  final LunchCorner corner;
+  final PackFood food;
+  final bool arabic;
   final bool dark;
-  final bool enabled;
-  final VoidCallback onTap;
+  final bool done;
+  final bool dimmed;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Opacity(
-      opacity: enabled ? 1 : 0.45,
+    final tone = food.corner.ink(dark);
+    return AnimatedOpacity(
+      opacity: dimmed ? 0.45 : 1,
+      duration: Duration(milliseconds: reduceMotion(context) ? 0 : 180),
       child: Pressable(
-        key: ValueKey('pack-add-${corner.name}'),
-        onTap: enabled ? onTap : null,
-        child: Container(
-          width: 42,
-          height: 48,
-          alignment: Alignment.center,
+        key: ValueKey('pack-${food.name}'),
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
+          width: 82,
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
           decoration: BoxDecoration(
-            color: corner.well(dark),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: corner.ink(dark)),
+            color: done
+                ? food.corner.well(dark)
+                : (dark
+                      ? Colors.white.withValues(alpha: 0.05)
+                      : const Color(0xFFFAF8F5)),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: done ? tone : hairlineOf(context),
+              width: done ? 1.8 : 1.1,
+            ),
           ),
-          child: Icon(AppIcons.add, size: 22, color: corner.ink(dark)),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    CustomPaint(
+                      size: const Size(38, 38),
+                      painter: PackIconPainter(food, stamp: FoodArt.stamp),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      food.title(arabic),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w800,
+                        color: done ? tone : inkOf(context),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (done)
+                PositionedDirectional(
+                  top: -2,
+                  end: -2,
+                  child: Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: tone,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      AppIcons.close,
+                      size: 11,
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

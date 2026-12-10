@@ -454,10 +454,17 @@ class _CardFace extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: matched
-                ? accent.withValues(alpha: 0.28)
-                : const Color(0x242A1E3C),
-            blurRadius: matched ? 16 : 12,
-            offset: const Offset(0, 6),
+                ? const Color(0xFFE0A82E)
+                : const Color(0xFFCFC6DC),
+            blurRadius: 0,
+            offset: const Offset(0, 5),
+          ),
+          BoxShadow(
+            color: matched
+                ? accent.withValues(alpha: 0.3)
+                : const Color(0x222A1E3C),
+            blurRadius: matched ? 18 : 12,
+            offset: const Offset(0, 8),
           ),
         ],
       ),
@@ -482,39 +489,70 @@ class _CardBack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final deep = Color.lerp(accent, const Color(0xFF1A1025), 0.28) ?? accent;
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            Color.lerp(accent, Colors.white, 0.15)!,
+            Color.lerp(accent, Colors.white, 0.2)!,
             accent,
-            Color.lerp(accent, const Color(0xFF2A1E3C), 0.18)!,
+            deep,
           ],
         ),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(
-          color: Colors.white.withValues(alpha: 0.55),
+          color: Colors.white.withValues(alpha: 0.8),
           width: 3,
         ),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x242A1E3C),
-            blurRadius: 12,
-            offset: Offset(0, 6),
+            color: deep,
+            blurRadius: 0,
+            offset: const Offset(0, 5),
+          ),
+          const BoxShadow(
+            color: Color(0x282A1E3C),
+            blurRadius: 14,
+            offset: Offset(0, 8),
           ),
         ],
       ),
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: FittedBox(
-          child: Icon(
-            Icons.star_rounded,
-            color: Colors.white.withValues(alpha: 0.95),
-            size: 42,
+      child: Stack(
+        children: [
+          // Subtle inner foil frame
+          Positioned.fill(
+            child: Padding(
+              padding: const EdgeInsets.all(7),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: Colors.white.withValues(alpha: 0.35),
+                    width: 1.5,
+                  ),
+                ),
+              ),
+            ),
           ),
-        ),
+          Center(
+            child: Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.2),
+              ),
+              alignment: Alignment.center,
+              child: const Icon(
+                Icons.auto_awesome_rounded,
+                color: Colors.white,
+                size: 26,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -1,20 +1,25 @@
 part of 'kids_player_screen.dart';
 
 /// Opens the saved videos full screen, starting at [startId] when given.
-Route<void> offlinePlayerRoute({String? startId}) => PageRouteBuilder<void>(
-  transitionDuration: const Duration(milliseconds: 350),
-  pageBuilder: (_, _, _) => OfflinePlayerScreen(startId: startId),
-  transitionsBuilder: (_, animation, _, child) =>
-      FadeTransition(opacity: animation, child: child),
-);
+Route<void> offlinePlayerRoute({String? startId, bool lockExit = false}) =>
+    PageRouteBuilder<void>(
+      transitionDuration: const Duration(milliseconds: 350),
+      pageBuilder: (_, _, _) =>
+          OfflinePlayerScreen(startId: startId, lockExit: lockExit),
+      transitionsBuilder: (_, animation, _, child) =>
+          FadeTransition(opacity: animation, child: child),
+    );
 
 /// Shorts-style feed of downloaded videos played from disk, so it works with
 /// no internet. Real frames are drawn inside each page, so swipes show the
 /// next video moving in rather than a picture.
 class OfflinePlayerScreen extends ConsumerStatefulWidget {
-  const OfflinePlayerScreen({super.key, this.startId});
+  const OfflinePlayerScreen({super.key, this.startId, this.lockExit = false});
 
   final String? startId;
+
+  /// Asks for the parent PIN before leaving, when this screen is the corner.
+  final bool lockExit;
 
   @override
   ConsumerState<OfflinePlayerScreen> createState() =>
@@ -75,6 +80,7 @@ class _OfflinePlayerScreenState extends ConsumerState<OfflinePlayerScreen>
     _pages = PageController(initialPage: _page);
     _night = settings.isNight(DateTime.now());
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _leaveIfBedtime());
 
     downloadsDirectory().then((dir) {
       _dir = dir;
@@ -206,7 +212,20 @@ class _OfflinePlayerScreenState extends ConsumerState<OfflinePlayerScreen>
     return (limit - _usage.todaySeconds).clamp(0, limit);
   }
 
+  /// Leaves the player while the night lock is on. Playback is otherwise unchanged.
+  bool _leaveIfBedtime() {
+    if (_leaving ||
+        !bedtimeBlocksPlay(childIndex: ref.read(activeChildIndexProvider))) {
+      return false;
+    }
+    _leaving = true;
+    _controller?.pause();
+    if (mounted) Navigator.pop(context);
+    return true;
+  }
+
   void _onTick() {
+    if (_leaveIfBedtime()) return;
     final controller = _controller;
     if (_leaving || controller == null || !controller.value.isPlaying) return;
     _ticks++;
@@ -259,6 +278,11 @@ class _OfflinePlayerScreenState extends ConsumerState<OfflinePlayerScreen>
   }
 
   Future<void> _exit() async {
+    if (!widget.lockExit) {
+      _leaving = true;
+      if (mounted) Navigator.pop(context);
+      return;
+    }
     final controller = _controller;
     final wasPlaying = controller?.value.isPlaying ?? false;
     controller?.pause();
@@ -336,7 +360,7 @@ class _OfflinePlayerScreenState extends ConsumerState<OfflinePlayerScreen>
     final paused = !_wantPlaying && (controller?.value.isInitialized ?? false);
 
     return PopScope(
-      canPop: false,
+      canPop: !widget.lockExit,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_leaving) _exit();
       },

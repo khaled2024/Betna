@@ -13,6 +13,7 @@ import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 import '../../../../app/theme.dart';
 import '../../../../core/cache/thumb_cache.dart';
 import '../../../../core/ui/app_icons.dart';
+import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/cached_image.dart';
 import '../../../../core/ui/emoji_text.dart';
 import '../../../../core/ui/fancy.dart';
@@ -21,8 +22,12 @@ import '../../../../core/ui/motion.dart';
 import '../../../downloads/logic/downloads_provider.dart';
 import '../../../profiles/data/profile.dart';
 import '../../../profiles/logic/profiles_provider.dart';
+import '../../../profiles/ui/avatar_view.dart';
+import '../../pet/pet_models.dart';
+import '../../pet/pet_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
 import '../../../downloads/ui/download_button.dart';
+import '../../bedtime/bedtime_gate.dart';
 import '../../data/kid_models.dart';
 import '../../logic/kids_providers.dart';
 import '../../logic/stars_provider.dart';
@@ -35,7 +40,11 @@ part 'player_widgets.dart';
 
 /// Vertical feed of approved videos laid out like YouTube Shorts.
 class KidsPlayerScreen extends ConsumerStatefulWidget {
-  const KidsPlayerScreen({super.key});
+  const KidsPlayerScreen({super.key, this.lockExit = false});
+
+  /// Asks for the parent PIN before leaving. Used when this screen is the
+  /// kids corner itself, not a page opened from inside it.
+  final bool lockExit;
 
   @override
   ConsumerState<KidsPlayerScreen> createState() => _KidsPlayerScreenState();
@@ -81,6 +90,8 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
   double _speed = 1;
   int? _seekFlash;
   bool _favoritesOnly = false;
+  VideoCategory? _categoryFilter;
+  final Set<String> _rewardedVideos = {};
   bool _holding = false;
   bool _parentUnlocked = false;
   bool _night = false;
@@ -159,6 +170,19 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
       ],
     ]);
     WidgetsBinding.instance.addPostFrameCallback((_) => _precacheNext());
+    WidgetsBinding.instance.addPostFrameCallback((_) => _leaveIfBedtime());
+  }
+
+  /// Leaves the player while the night lock is on. Playback is otherwise unchanged.
+  bool _leaveIfBedtime() {
+    if (_leaving ||
+        !bedtimeBlocksPlay(childIndex: ref.read(activeChildIndexProvider))) {
+      return false;
+    }
+    _leaving = true;
+    _player.pauseVideo();
+    if (mounted) Navigator.pop(context);
+    return true;
   }
 
   /// A few seconds before where the video was last left off, or null.
@@ -286,6 +310,7 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     final broken = value.error != YoutubeError.none;
     if (state == PlayerState.ended && !broken && _loadedOnPage) {
       _stats.finished(_current.youtubeId);
+      _maybeRewardUsefulVideo(_current);
     }
     if (state == PlayerState.ended &&
         !broken &&
@@ -430,7 +455,10 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
         for (final player in _players) {
           player.pauseVideo();
         }
-        Navigator.pushReplacement(context, offlinePlayerRoute());
+        Navigator.pushReplacement(
+          context,
+          offlinePlayerRoute(lockExit: widget.lockExit),
+        );
     }
   }
 
@@ -511,6 +539,51 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     }
   }
 
+  Future<void> _maybeRewardUsefulVideo(KidVideo video) async {
+    if (!video.category.givesPetTreat) return;
+    if (!_rewardedVideos.add(video.youtubeId)) return;
+    final copy = ref.read(appCopyProvider);
+    final pet = ref.read(petProvider);
+    await ref.read(petProvider.notifier).reward(
+      treats: 1,
+      xp: 10,
+      reason:
+          '${video.category.emoji} ${video.category.label(arabic: copy.isArabic)}',
+    );
+    if (!mounted) return;
+    HapticFeedback.mediumImpact();
+    showAppToast(
+      context,
+      copy.t(
+        'برافو! كسبت +1 ${pet.species.treatEmoji()} لـ ${pet.displayName(arabic: true)} على الفيديو المفيد ✨',
+        'Awesome! +1 ${pet.species.treatEmoji()} for ${pet.displayName(arabic: false)} ✨',
+      ),
+      icon: AppIcons.sparkle,
+      celebrate: true,
+    );
+  }
+
+  List<VideoCategory> get _availableCategories {
+    final present = {for (final v in _allVideos) v.category};
+    return [for (final c in VideoCategory.values) if (present.contains(c)) c];
+  }
+
+  void _selectCategory(VideoCategory? cat) {
+    if (_categoryFilter == cat && !_favoritesOnly) return;
+    HapticFeedback.selectionClick();
+    final list = cat == null
+        ? _allVideos
+        : _allVideos.where((v) => v.category == cat).toList();
+    if (list.isEmpty) return;
+    setState(() {
+      _categoryFilter = cat;
+      _favoritesOnly = false;
+      _queue = list;
+    });
+    _onPageChanged(0);
+    _pages.jumpToPage(0);
+  }
+
   /// Plays only the favourites, or goes back to every video.
   void _toggleFavoritesOnly() {
     final favorites = ref.read(kidStatsProvider).favorites;
@@ -521,6 +594,7 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     setState(() {
       _queue = list;
       _favoritesOnly = !_favoritesOnly;
+      if (_favoritesOnly) _categoryFilter = null;
     });
     _onPageChanged(0);
     _pages.jumpToPage(0);
@@ -575,15 +649,17 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     } catch (_) {}
   }
 
+  int _totalLimitSeconds(KidSettings settings) =>
+      (settings.dailyLimitMinutes + ref.read(starsProvider).bonusMinutes) * 60;
+
   int? _secondsLeft(KidSettings settings) {
     if (settings.dailyLimitMinutes == 0) return null;
-    final limit =
-        (settings.dailyLimitMinutes + ref.read(starsProvider).bonusMinutes) *
-        60;
+    final limit = _totalLimitSeconds(settings);
     return (limit - _usage.todaySeconds).clamp(0, limit);
   }
 
   void _onTick() {
+    if (_leaveIfBedtime()) return;
     if (_resting) {
       if (_restLeft > 0) setState(() => _restLeft--);
       return;
@@ -671,6 +747,11 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
   }
 
   Future<void> _exit() async {
+    if (!widget.lockExit) {
+      _leaving = true;
+      if (mounted) Navigator.pop(context);
+      return;
+    }
     final wasPlaying = _playing;
     _player.pauseVideo();
     if (await requestParentPin(context, ref) && mounted) {
@@ -724,7 +805,7 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     final paused = !_wantPlaying && _startedOnPage && !_holding && !_resting;
 
     return PopScope(
-      canPop: false,
+      canPop: !widget.lockExit,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop && !_leaving) _exit();
       },
@@ -873,14 +954,14 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
                       child: Align(
                         alignment: Alignment.topCenter,
                         child: SizedBox(
-                          height: 110,
+                          height: 150,
                           width: double.infinity,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
                                 begin: Alignment.topCenter,
                                 end: Alignment.bottomCenter,
-                                colors: [Colors.black26, Colors.transparent],
+                                colors: [Colors.black45, Colors.transparent],
                               ),
                             ),
                           ),
@@ -891,39 +972,57 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
                       top: padding.top + 6,
                       left: 12,
                       right: 12,
-                      child: Row(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          _TopIcon(icon: AppIcons.back, onTap: _exit),
-                          const Spacer(),
-                          if (secondsLeft != null &&
-                              secondsLeft <= 10 * 60) ...[
-                            _Pill(
-                              emoji: '⏳',
-                              text: ref
-                                  .read(appCopyProvider)
-                                  .minutesLeftShort((secondsLeft / 60).ceil()),
-                            ),
-                            const SizedBox(width: 4),
-                          ],
-                          if (settings.gamesEnabled) ...[
-                            GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: _openGames,
-                              child: SizedBox(
-                                height: 44,
-                                child: Center(
-                                  child: _Pill(
-                                    emoji: '🧩',
-                                    text: ref
-                                        .watch(appCopyProvider)
-                                        .kidsGamesTitle,
+                          Row(
+                            children: [
+                              _TopIcon(icon: AppIcons.back, onTap: _exit),
+                              const Spacer(),
+                              if (secondsLeft != null) ...[
+                                _TimeBatteryPill(
+                                  secondsLeft: secondsLeft,
+                                  totalSeconds: _totalLimitSeconds(settings),
+                                  label: ref
+                                      .watch(appCopyProvider)
+                                      .minutesLeftShort(
+                                        (secondsLeft / 60).ceil(),
+                                      ),
+                                ),
+                                const SizedBox(width: 6),
+                              ],
+                              if (settings.gamesEnabled) ...[
+                                GestureDetector(
+                                  behavior: HitTestBehavior.opaque,
+                                  onTap: _openGames,
+                                  child: SizedBox(
+                                    height: 44,
+                                    child: Center(
+                                      child: _Pill(
+                                        emoji: '🧩',
+                                        text: ref
+                                            .watch(appCopyProvider)
+                                            .kidsGamesTitle,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
+                                const SizedBox(width: 6),
+                              ],
+                              _TopIcon(icon: AppIcons.more, onTap: _openMore),
+                            ],
+                          ),
+                          if (_availableCategories.length >= 2) ...[
+                            const SizedBox(height: 8),
+                            _CategoryBar(
+                              categories: _availableCategories,
+                              selected: _categoryFilter,
+                              arabic: ref.watch(appCopyProvider).isArabic,
+                              allLabel: ref.watch(appCopyProvider).t('الكل', 'All'),
+                              onSelect: _selectCategory,
                             ),
-                            const SizedBox(width: 4),
                           ],
-                          _TopIcon(icon: AppIcons.more, onTap: _openMore),
                         ],
                       ),
                     ),

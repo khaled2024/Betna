@@ -1,8 +1,10 @@
+import 'dart:async';
 import 'dart:io';
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/api/api_keys.dart';
@@ -20,11 +22,13 @@ import '../../profiles/logic/profiles_provider.dart';
 import '../../settings/logic/app_language_provider.dart';
 import '../../settings/ui/api_settings_screen.dart';
 import '../data/story.dart';
+import '../logic/parent_voice_store.dart';
 import '../logic/stories_provider.dart';
 import '../logic/story_ai.dart';
 import '../logic/story_audio_cache.dart';
 import '../logic/story_magazine_cache.dart';
 import 'islamic_stories_screen.dart';
+import 'parent_voice_sheet.dart';
 import 'story_magazine_screen.dart';
 
 void openStories(BuildContext context) => Navigator.push(
@@ -42,9 +46,12 @@ class StoriesScreen extends ConsumerStatefulWidget {
 class _StoriesScreenState extends ConsumerState<StoriesScreen> {
   final _hint = TextEditingController();
   final _speaker = ArabicSpeaker();
+  final _parentPlayer = AudioPlayer();
   BedtimeStory? _current;
   var _loading = false;
   var _reading = false;
+  var _playingParentVoice = false;
+  String? _playingParentStoryId;
   var _preparingVoice = false;
   var _nightRead = true;
   var _readGen = 0;
@@ -53,6 +60,23 @@ class _StoriesScreenState extends ConsumerState<StoriesScreen> {
   Object? _error;
   late StoryVoiceDialect _dialect = _loadDialect();
   late StoryLength _length = _loadLength();
+
+  @override
+  void initState() {
+    super.initState();
+    _parentPlayer.playerStateStream.listen((state) {
+      if (!mounted) return;
+      final done = state.processingState == ProcessingState.completed;
+      if (done) {
+        _parentPlayer.seek(Duration.zero);
+        _parentPlayer.pause();
+      }
+      setState(() {
+        _playingParentVoice = state.playing && !done;
+        if (done) _playingParentStoryId = null;
+      });
+    });
+  }
 
   static StoryVoiceDialect _loadDialect() {
     final raw = Storage.read(StorageKeys.storyVoice) as String?;
@@ -102,7 +126,54 @@ class _StoriesScreenState extends ConsumerState<StoriesScreen> {
   void dispose() {
     _hint.dispose();
     _speaker.dispose();
+    _parentPlayer.dispose();
     super.dispose();
+  }
+
+  Future<void> _toggleParentVoice(
+    BedtimeStory story,
+    ParentVoiceRecording rec,
+  ) async {
+    HapticFeedback.selectionClick();
+    if (_playingParentStoryId == story.id && _playingParentVoice) {
+      await _parentPlayer.pause();
+      return;
+    }
+    _readGen++;
+    await _speaker.stop();
+    if (mounted) {
+      setState(() {
+        _reading = false;
+        _preparingVoice = false;
+        _voiceStatus = '';
+      });
+    }
+    if (!File(rec.filePath).existsSync()) {
+      if (!mounted) return;
+      showAppToast(
+        context,
+        currentAppCopy().t(
+          'ملف الصوت مش موجود، جربي تسجّليه تاني',
+          'Voice file is missing, please record it again',
+        ),
+      );
+      return;
+    }
+    try {
+      await _parentPlayer.setVolume(1.0);
+      await _parentPlayer.setFilePath(rec.filePath);
+      setState(() => _playingParentStoryId = story.id);
+      unawaited(_parentPlayer.play());
+    } catch (_) {
+      if (!mounted) return;
+      showAppToast(
+        context,
+        currentAppCopy().t(
+          'معرفناش نشغّل الصوت، جربي تاني',
+          'Could not play the recording, please try again',
+        ),
+      );
+    }
   }
 
   Future<void> _generate() async {
@@ -503,7 +574,21 @@ class _StoriesScreenState extends ConsumerState<StoriesScreen> {
                   onToggleNight: () => setState(() => _nightRead = !_nightRead),
                   cached: StoryAudioCache.isReady(story.id, _dialect),
                   magazineReady: StoryMagazineCache.isReady(story.id),
+                  parentVoice: ref.watch(parentVoiceProvider)[story.id],
+                  playingParentVoice:
+                      _playingParentStoryId == story.id && _playingParentVoice,
                   onRead: () => _read(story),
+                  onPlayParentVoice: () {
+                    final rec = ref.read(parentVoiceProvider)[story.id];
+                    if (rec != null) _toggleParentVoice(story, rec);
+                  },
+                  onRecordParentVoice: () async {
+                    _readGen++;
+                    await _speaker.stop();
+                    await _parentPlayer.stop();
+                    if (!context.mounted) return;
+                    await openParentVoiceSheet(context, story);
+                  },
                   onMagazine: () => openStoryMagazine(context, story),
                   onRecovery: (action) => _onVoiceRecovery(action, story),
                   onDelete: () async {
@@ -552,22 +637,41 @@ class _StoriesScreenState extends ConsumerState<StoriesScreen> {
                         ),
                         decoration: BoxDecoration(
                           color: cardColorOf(context),
-                          borderRadius: BorderRadius.circular(16),
+                          borderRadius: BorderRadius.circular(20),
+                          border: Border.all(color: hairlineOf(context)),
+                          boxShadow: softShadowOf(context),
                         ),
                         child: Row(
                           children: [
                             _StoryCoverThumb(storyId: s.id, emoji: s.emoji),
-                            const SizedBox(width: 10),
+                            const SizedBox(width: 12),
                             Expanded(
-                              child: Text(
-                                s.title,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w600,
-                                  color: inkOf(context),
-                                ),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    s.title,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 16,
+                                      fontWeight: FontWeight.w700,
+                                      color: inkOf(context),
+                                    ),
+                                  ),
+                                  if (ref.watch(parentVoiceProvider)[s.id] !=
+                                      null) ...[
+                                    const SizedBox(height: 3),
+                                    Text(
+                                      '${ref.watch(parentVoiceProvider)[s.id]!.emoji} ${ref.watch(parentVoiceProvider)[s.id]!.label(arabic: copy.isArabic)}',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: kidAccent,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                             if (StoryMagazineCache.isReady(s.id))
@@ -649,7 +753,11 @@ class _StoryCard extends StatelessWidget {
     required this.onToggleNight,
     required this.cached,
     required this.magazineReady,
+    required this.parentVoice,
+    required this.playingParentVoice,
     required this.onRead,
+    required this.onPlayParentVoice,
+    required this.onRecordParentVoice,
     required this.onMagazine,
     required this.onRecovery,
     required this.onDelete,
@@ -668,7 +776,11 @@ class _StoryCard extends StatelessWidget {
   final VoidCallback onToggleNight;
   final bool cached;
   final bool magazineReady;
+  final ParentVoiceRecording? parentVoice;
+  final bool playingParentVoice;
   final VoidCallback onRead;
+  final VoidCallback onPlayParentVoice;
+  final VoidCallback onRecordParentVoice;
   final VoidCallback onMagazine;
   final ValueChanged<String> onRecovery;
   final VoidCallback onDelete;
@@ -813,6 +925,39 @@ class _StoryCard extends StatelessWidget {
               onAction: onRecovery,
             ),
           ],
+          const SizedBox(height: 10),
+          if (parentVoice != null)
+            Row(
+              children: [
+                Expanded(
+                  child: GlowButton(
+                    label: playingParentVoice
+                        ? copy.t('إيقاف الصوت', 'Pause voice')
+                        : '${parentVoice!.emoji} ${copy.t('اسمعها', 'Play')} ${parentVoice!.label(arabic: copy.isArabic)} (${parentVoice!.formattedDuration})',
+                    icon: playingParentVoice
+                        ? AppIcons.pause
+                        : Icons.play_arrow_rounded,
+                    colors: const [Color(0xFF5A4AE3), Color(0xFF7B68EE)],
+                    foreground: Colors.white,
+                    onTap: onPlayParentVoice,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                IconButton.filledTonal(
+                  onPressed: onRecordParentVoice,
+                  tooltip: copy.t('إعادة التسجيل', 'Re-record'),
+                  icon: const Icon(Icons.mic_rounded),
+                ),
+              ],
+            )
+          else
+            GlowButton(
+              label: copy.t('سجّلي الحدوتة بصوتك 🎙️', 'Record in your voice 🎙️'),
+              icon: Icons.mic_rounded,
+              colors: const [Color(0xFF5A4AE3), Color(0xFF7B68EE)],
+              foreground: Colors.white,
+              onTap: onRecordParentVoice,
+            ),
           const SizedBox(height: 10),
           GlowButton(
             label: magazineReady

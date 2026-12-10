@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -11,7 +13,7 @@ import '../../stories/ui/stories_screen.dart';
 import 'kitchen_hub_screen.dart';
 import 'mom_home_screen.dart';
 
-/// Mom area with a stable bottom tab bar.
+/// Mom area with a floating frosted-glass bottom tab bar.
 class MomShell extends ConsumerStatefulWidget {
   const MomShell({super.key, this.initialTab = 0});
 
@@ -36,6 +38,8 @@ class MomShellState extends ConsumerState<MomShell> {
   @override
   Widget build(BuildContext context) {
     final copy = ref.watch(appCopyProvider);
+    final dark = isDarkOf(context);
+    final brand = brandOf(context);
     final tabs = [
       (AppIcons.home, copy.tabToday),
       (AppIcons.meal, copy.tabKitchen),
@@ -45,6 +49,7 @@ class MomShellState extends ConsumerState<MomShell> {
 
     return Scaffold(
       backgroundColor: pageBgOf(context),
+      extendBody: true,
       body: IndexedStack(
         index: _tab,
         children: const [
@@ -56,26 +61,48 @@ class MomShellState extends ConsumerState<MomShell> {
       ),
       bottomNavigationBar: SafeArea(
         top: false,
-        child: Container(
-          margin: const EdgeInsets.fromLTRB(14, 0, 14, 0),
-          padding: const EdgeInsets.all(6),
-          decoration: BoxDecoration(
-            color: cardColorOf(context),
-            borderRadius: BorderRadius.circular(24),
-            boxShadow: softShadowOf(context),
-          ),
-          child: Row(
-            children: [
-              for (final (i, tab) in tabs.indexed)
-                Expanded(
-                  child: _TabButton(
-                    icon: tab.$1,
-                    label: tab.$2,
-                    selected: _tab == i,
-                    onTap: () => goTab(i),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(28),
+            child: BackdropFilter(
+              filter: ImageFilter.blur(sigmaX: 20, sigmaY: 20),
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: BoxDecoration(
+                  color: cardColorOf(context).withValues(
+                    alpha: dark ? 0.82 : 0.88,
                   ),
+                  borderRadius: BorderRadius.circular(28),
+                  border: Border.all(
+                    color: dark
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : brand.withValues(alpha: 0.14),
+                    width: 1.2,
+                  ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: dark ? 0.36 : 0.10),
+                      blurRadius: 28,
+                      offset: const Offset(0, 12),
+                    ),
+                  ],
                 ),
-            ],
+                child: Row(
+                  children: [
+                    for (final (i, tab) in tabs.indexed)
+                      Expanded(
+                        child: _TabButton(
+                          icon: tab.$1,
+                          label: tab.$2,
+                          selected: _tab == i,
+                          onTap: () => goTab(i),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -99,36 +126,50 @@ class _TabButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final brand = brandOf(context);
+    final dark = isDarkOf(context);
     final color = selected ? brand : mutedInkOf(context);
 
     return CupertinoButton(
       padding: EdgeInsets.zero,
       onPressed: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
+        duration: const Duration(milliseconds: 240),
         curve: Curves.easeOutCubic,
         margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
         decoration: BoxDecoration(
-          color: selected ? brand.withValues(alpha: 0.12) : Colors.transparent,
-          borderRadius: BorderRadius.circular(18),
-          border: selected
-              ? Border.all(color: brand.withValues(alpha: 0.22), width: 1)
-              : Border.all(color: Colors.transparent, width: 1),
+          gradient: selected
+              ? LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    brand.withValues(alpha: dark ? 0.26 : 0.16),
+                    brand.withValues(alpha: dark ? 0.14 : 0.08),
+                  ],
+                )
+              : null,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected
+                ? brand.withValues(alpha: 0.24)
+                : Colors.transparent,
+            width: 1,
+          ),
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
             AnimatedScale(
-              duration: const Duration(milliseconds: 220),
+              duration: const Duration(milliseconds: 240),
               curve: Curves.easeOutBack,
-              scale: selected ? 1.06 : 1,
+              scale: selected ? 1.1 : 1,
               child: Icon(icon, size: 22, color: color),
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
             AnimatedDefaultTextStyle(
               duration: const Duration(milliseconds: 200),
               style: TextStyle(
+                fontFamily: appFont,
                 fontSize: 11,
                 fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
                 color: color,

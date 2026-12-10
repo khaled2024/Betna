@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/ui/app_icons.dart';
@@ -17,7 +19,8 @@ import 'game_toast.dart';
 const kidsPlaySky = Color(0xFFEAF6FF);
 const kidsPlaySkyDeep = Color(0xFFD7ECFF);
 
-/// Shared kids-game chrome: daily time, eye break, and the night tint.
+/// Shared kids-game chrome: scenic sky backdrop, 3D back button, daily time
+/// pill, eye break, and the night tint.
 class KidsPlayFrame extends ConsumerStatefulWidget {
   const KidsPlayFrame({super.key, required this.title, required this.child});
 
@@ -99,12 +102,16 @@ class _KidsPlayFrameState extends ConsumerState<KidsPlayFrame> {
     }
   }
 
+  int _totalLimitSeconds() {
+    final settings = ref.read(kidSettingsProvider);
+    return (settings.dailyLimitMinutes + ref.read(starsProvider).bonusMinutes) *
+        60;
+  }
+
   int? _secondsLeft() {
     final settings = ref.read(kidSettingsProvider);
     if (settings.dailyLimitMinutes == 0) return null;
-    final limit =
-        (settings.dailyLimitMinutes + ref.read(starsProvider).bonusMinutes) *
-        60;
+    final limit = _totalLimitSeconds();
     return (limit - _usage.todaySeconds).clamp(0, limit);
   }
 
@@ -122,34 +129,68 @@ class _KidsPlayFrameState extends ConsumerState<KidsPlayFrame> {
         body: DecoratedBox(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
               colors: [
-                Color(0xFFF3FBFF),
-                kidsPlaySky,
-                Color(0xFFFFF6F0),
-                kidsPlaySkyDeep,
+                Color(0xFFE4F4FF),
+                Color(0xFFF3FAFF),
+                Color(0xFFFFF8F0),
+                Color(0xFFEAF6EE),
               ],
-              stops: [0, 0.35, 0.72, 1],
+              stops: [0, 0.38, 0.78, 1],
             ),
           ),
           child: SafeArea(
             child: Stack(
               children: [
                 const Positioned.fill(
-                  child: IgnorePointer(child: _SkyBubbles()),
+                  child: IgnorePointer(child: _SkyBackdrop()),
                 ),
                 Column(
                   children: [
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(4, 0, 16, 0),
+                      padding: const EdgeInsets.fromLTRB(12, 6, 14, 4),
                       child: Row(
                         children: [
-                          IconButton(
-                            onPressed: () => Navigator.pop(context),
-                            icon: Icon(AppIcons.back, color: accent),
-                            tooltip: copy.g('ارجعي', 'ارجع', 'Back'),
+                          Tooltip(
+                            message: copy.g('ارجعي', 'ارجع', 'Back'),
+                            child: Pressable(
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                Navigator.pop(context);
+                              },
+                              child: Container(
+                                width: 42,
+                                height: 42,
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                  border: Border.all(
+                                    color: accent.withValues(alpha: 0.2),
+                                    width: 1.5,
+                                  ),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: accent.withValues(alpha: 0.18),
+                                      blurRadius: 0,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                    const BoxShadow(
+                                      color: Color(0x16243047),
+                                      blurRadius: 10,
+                                      offset: Offset(0, 5),
+                                    ),
+                                  ],
+                                ),
+                                child: Icon(
+                                  AppIcons.back,
+                                  color: accent,
+                                  size: 18,
+                                ),
+                              ),
+                            ),
                           ),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Text(
                               widget.title,
@@ -158,17 +199,16 @@ class _KidsPlayFrameState extends ConsumerState<KidsPlayFrame> {
                               style: const TextStyle(
                                 color: Color(0xFF243047),
                                 fontSize: 22,
-                                fontWeight: FontWeight.w800,
+                                fontWeight: FontWeight.w900,
                               ),
                             ),
                           ),
-                          if (left != null && left <= 10 * 60)
-                            Text(
-                              copy.minutesLeftShort((left / 60).ceil()),
-                              style: TextStyle(
-                                color: accent,
-                                fontWeight: FontWeight.w700,
-                              ),
+                          if (left != null)
+                            _GameTimePill(
+                              secondsLeft: left,
+                              totalSeconds: _totalLimitSeconds(),
+                              label: copy.minutesLeftShort((left / 60).ceil()),
+                              accent: accent,
                             ),
                         ],
                       ),
@@ -196,7 +236,82 @@ class _KidsPlayFrameState extends ConsumerState<KidsPlayFrame> {
   }
 }
 
-/// Soft white stage used to hold game content.
+class _GameTimePill extends StatelessWidget {
+  const _GameTimePill({
+    required this.secondsLeft,
+    required this.totalSeconds,
+    required this.label,
+    required this.accent,
+  });
+
+  final int secondsLeft;
+  final int totalSeconds;
+  final String label;
+  final Color accent;
+
+  @override
+  Widget build(BuildContext context) {
+    final soon = secondsLeft <= 5 * 60;
+    final ratio = totalSeconds <= 0
+        ? 0.0
+        : (secondsLeft / totalSeconds).clamp(0.0, 1.0);
+    final barColor = soon ? const Color(0xFFF59E0B) : accent;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.92),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: barColor.withValues(alpha: 0.3),
+          width: 1.4,
+        ),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x14243047),
+            blurRadius: 10,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(soon ? '🌙' : '⏳', style: const TextStyle(fontSize: 13)),
+          const SizedBox(width: 5),
+          SizedBox(
+            width: 28,
+            height: 6,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: ColoredBox(
+                color: barColor.withValues(alpha: 0.18),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: FractionallySizedBox(
+                    widthFactor: ratio,
+                    child: ColoredBox(color: barColor),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 5),
+          Text(
+            label,
+            style: TextStyle(
+              color: barColor,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Tactile 3D toy board stage used to hold game content.
 class KidsStage extends StatelessWidget {
   const KidsStage({
     super.key,
@@ -213,19 +328,35 @@ class KidsStage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final rim = borderColor ?? const Color(0xFFE4DDD4);
+    final lip = Color.lerp(rim, const Color(0xFF4A3B52), 0.18) ?? rim;
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: color,
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            Color.lerp(color, Colors.white, 0.35) ?? color,
+            color,
+          ],
+        ),
         borderRadius: BorderRadius.circular(32),
         border: Border.all(
-          color: borderColor ?? const Color(0x66FFFFFF),
-          width: 3,
+          color: borderColor ?? Colors.white,
+          width: 3.5,
         ),
-        boxShadow: const [
+        boxShadow: [
+          // Crisp 3D physical toy bottom edge
           BoxShadow(
-            color: Color(0x182A1E3C),
-            blurRadius: 22,
-            offset: Offset(0, 10),
+            color: lip.withValues(alpha: 0.42),
+            blurRadius: 0,
+            offset: const Offset(0, 6),
+          ),
+          // Soft ambient tabletop shadow
+          const BoxShadow(
+            color: Color(0x1E2A1E3C),
+            blurRadius: 26,
+            offset: Offset(0, 14),
           ),
         ],
       ),
@@ -234,7 +365,7 @@ class KidsStage extends StatelessWidget {
   }
 }
 
-/// Round progress dots shared by count / find / mole.
+/// Glossy 3D progress beads shared by count / find / mole / color / odd.
 class KidsRoundDots extends StatelessWidget {
   const KidsRoundDots({
     super.key,
@@ -251,22 +382,59 @@ class KidsRoundDots extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(top: 4, bottom: 10),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          for (var i = 0; i < total; i++) ...[
-            if (i > 0) const SizedBox(width: 8),
-            AnimatedContainer(
-              duration: Duration(milliseconds: reduceMotion(context) ? 0 : 220),
-              width: i < filled ? 18 : 12,
-              height: 12,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(999),
-                color: i < filled ? color : color.withValues(alpha: 0.22),
-              ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.78),
+          borderRadius: BorderRadius.circular(99),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x12243047),
+              blurRadius: 10,
+              offset: Offset(0, 4),
             ),
           ],
-        ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            for (var i = 0; i < total; i++) ...[
+              if (i > 0) const SizedBox(width: 7),
+              AnimatedContainer(
+                duration: Duration(
+                  milliseconds: reduceMotion(context) ? 0 : 240,
+                ),
+                curve: Curves.easeOutCubic,
+                width: i < filled ? 22 : 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(999),
+                  gradient: i < filled
+                      ? LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Color.lerp(color, Colors.white, 0.25)!,
+                            color,
+                          ],
+                        )
+                      : null,
+                  color: i < filled ? null : color.withValues(alpha: 0.18),
+                  boxShadow: i < filled
+                      ? [
+                          BoxShadow(
+                            color: color.withValues(alpha: 0.38),
+                            blurRadius: 6,
+                            offset: const Offset(0, 2),
+                          ),
+                        ]
+                      : null,
+                ),
+              ),
+            ],
+          ],
+        ),
       ),
     );
   }
@@ -292,40 +460,79 @@ class KidsWinBar extends StatelessWidget {
       child: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 420),
-          child: KidsStage(
-            padding: const EdgeInsets.fromLTRB(18, 16, 18, 16),
-            color: const Color(0xFFFFF8EF),
-            borderColor: accent.withValues(alpha: 0.28),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const EmojiIcon('🎉', size: 44),
-                const SizedBox(height: 6),
-                Text(
-                  copy.memoryWinTitle,
-                  style: const TextStyle(
-                    color: Color(0xFF243047),
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                  ),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              KidsStage(
+                padding: const EdgeInsets.fromLTRB(18, 22, 18, 16),
+                color: const Color(0xFFFFFAF2),
+                borderColor: const Color(0xFFFFD57E),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 68,
+                      height: 68,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [Color(0xFFFFE59E), Color(0xFFFFB347)],
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: const Color(0xFFFFB347).withValues(alpha: 0.4),
+                            blurRadius: 18,
+                            offset: const Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      alignment: Alignment.center,
+                      child: const FloatingMotion(
+                        distance: 4,
+                        child: EmojiIcon('🏆', size: 40),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      copy.memoryWinTitle,
+                      style: const TextStyle(
+                        color: Color(0xFF243047),
+                        fontSize: 26,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: GlowButton(
+                            label: copy.memoryPlayAgain,
+                            colors: const [Colors.white],
+                            foreground: const Color(0xFF1F1B24),
+                            onTap: onAgain,
+                          ),
+                        ),
+                        if (onNext != null) ...[
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: GlowButton(
+                              label: copy.memoryNextLevel,
+                              colors: [accent],
+                              onTap: onNext,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 12),
-                GlowButton(
-                  label: copy.memoryPlayAgain,
-                  colors: const [Colors.white],
-                  foreground: const Color(0xFF1F1B24),
-                  onTap: onAgain,
-                ),
-                if (onNext != null) ...[
-                  const SizedBox(height: 10),
-                  GlowButton(
-                    label: copy.memoryNextLevel,
-                    colors: [accent],
-                    onTap: onNext,
-                  ),
-                ],
-              ],
-            ),
+              ),
+              const Positioned.fill(
+                child: IgnorePointer(child: _WinConfetti()),
+              ),
+            ],
           ),
         ),
       ),
@@ -333,24 +540,159 @@ class KidsWinBar extends StatelessWidget {
   }
 }
 
-class _SkyBubbles extends StatelessWidget {
-  const _SkyBubbles();
+class _WinConfetti extends StatefulWidget {
+  const _WinConfetti();
+
+  @override
+  State<_WinConfetti> createState() => _WinConfettiState();
+}
+
+class _WinConfettiState extends State<_WinConfetti>
+    with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1400),
+  )..forward();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(painter: _SkyBubblesPainter());
+    if (reduceMotion(context)) return const SizedBox.shrink();
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (_, _) => CustomPaint(painter: _ConfettiPainter(_c.value)),
+    );
   }
 }
 
-class _SkyBubblesPainter extends CustomPainter {
+class _ConfettiPainter extends CustomPainter {
+  const _ConfettiPainter(this.t);
+
+  final double t;
+
+  static const _colors = [
+    Color(0xFFFF6F9C),
+    Color(0xFFFFB703),
+    Color(0xFF4B8FE8),
+    Color(0xFF2FA86E),
+    Color(0xFF8E6CF0),
+  ];
+
   @override
   void paint(Canvas canvas, Size size) {
-    final soft = Paint()..color = const Color(0x33FFFFFF);
-    final blush = Paint()..color = const Color(0x22FFD6E7);
-    canvas.drawCircle(Offset(size.width * 0.12, size.height * 0.18), 54, soft);
-    canvas.drawCircle(Offset(size.width * 0.88, size.height * 0.14), 42, blush);
-    canvas.drawCircle(Offset(size.width * 0.78, size.height * 0.78), 70, soft);
-    canvas.drawCircle(Offset(size.width * 0.18, size.height * 0.86), 48, blush);
+    final fade = (1 - ((t - 0.65) / 0.35).clamp(0.0, 1.0));
+    if (fade <= 0) return;
+    final origin = Offset(size.width * 0.5, 46);
+    for (var i = 0; i < 16; i++) {
+      final angle = -math.pi * (0.1 + (i / 15) * 0.8);
+      final speed = 70 + (i % 4) * 32.0;
+      final p = Curves.easeOut.transform(t);
+      final dx = math.cos(angle) * speed * p;
+      final dy = math.sin(angle) * speed * p + 95 * t * t;
+      final pt = origin + Offset(dx, dy);
+      canvas.save();
+      canvas.translate(pt.dx, pt.dy);
+      canvas.rotate(t * (i.isEven ? 6 : -6));
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          const Rect.fromLTWH(-4, -2.5, 8, 5),
+          const Radius.circular(2),
+        ),
+        Paint()..color = _colors[i % _colors.length].withValues(alpha: fade),
+      );
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ConfettiPainter old) => old.t != t;
+}
+
+class _SkyBackdrop extends StatelessWidget {
+  const _SkyBackdrop();
+
+  @override
+  Widget build(BuildContext context) {
+    return CustomPaint(painter: _SkyBackdropPainter());
+  }
+}
+
+class _SkyBackdropPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    // Soft warm sun glow in top-right corner
+    final sunCenter = Offset(size.width * 0.88, size.height * 0.08);
+    canvas.drawCircle(
+      sunCenter,
+      95,
+      Paint()
+        ..shader = RadialGradient(
+          colors: [
+            const Color(0x55FFE082),
+            const Color(0x00FFE082),
+          ],
+        ).createShader(Rect.fromCircle(center: sunCenter, radius: 95)),
+    );
+
+    // Fluffy stylized clouds
+    void cloud(Offset c, double s, double alpha) {
+      final p = Paint()..color = Colors.white.withValues(alpha: alpha);
+      canvas.drawCircle(c, s * 0.36, p);
+      canvas.drawCircle(c + Offset(-s * 0.34, s * 0.1), s * 0.28, p);
+      canvas.drawCircle(c + Offset(s * 0.34, s * 0.1), s * 0.26, p);
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromCenter(
+            center: c + Offset(0, s * 0.22),
+            width: s * 0.96,
+            height: s * 0.34,
+          ),
+          Radius.circular(s * 0.2),
+        ),
+        p,
+      );
+    }
+
+    cloud(Offset(size.width * 0.16, size.height * 0.14), 68, 0.55);
+    cloud(Offset(size.width * 0.82, size.height * 0.24), 56, 0.45);
+
+    // Gentle sunlit rolling meadow hills at the bottom
+    final hill1 = Path()
+      ..moveTo(0, size.height)
+      ..lineTo(0, size.height * 0.88)
+      ..quadraticBezierTo(
+        size.width * 0.3,
+        size.height * 0.82,
+        size.width * 0.65,
+        size.height * 0.9,
+      )
+      ..quadraticBezierTo(
+        size.width * 0.86,
+        size.height * 0.94,
+        size.width,
+        size.height * 0.86,
+      )
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(hill1, Paint()..color = const Color(0x389AD9A6));
+
+    final hill2 = Path()
+      ..moveTo(0, size.height)
+      ..lineTo(0, size.height * 0.93)
+      ..quadraticBezierTo(
+        size.width * 0.52,
+        size.height * 0.87,
+        size.width,
+        size.height * 0.94,
+      )
+      ..lineTo(size.width, size.height)
+      ..close();
+    canvas.drawPath(hill2, Paint()..color = const Color(0x457BC98B));
   }
 
   @override

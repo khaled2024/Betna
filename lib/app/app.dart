@@ -10,10 +10,13 @@ import '../features/profiles/ui/profiles_screen.dart';
 import '../features/settings/logic/app_language_provider.dart';
 import '../features/settings/logic/app_persona_provider.dart';
 import '../features/settings/logic/app_theme_mode_provider.dart';
+import 'splash_screen.dart';
 import 'theme.dart';
 
 class HomeApp extends ConsumerWidget {
-  const HomeApp({super.key});
+  const HomeApp({super.key, this.showSplash = true});
+
+  final bool showSplash;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -72,7 +75,7 @@ class HomeApp extends ConsumerWidget {
           ),
         );
       },
-      home: const ProfilesScreen(),
+      home: showSplash ? const SplashScreen() : const ProfilesScreen(),
     );
   }
 }

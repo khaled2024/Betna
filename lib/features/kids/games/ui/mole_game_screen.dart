@@ -35,6 +35,7 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
   var _hits = 0;
   var _won = false;
   var _busy = false;
+  var _lastHole = -1;
 
   int get _level {
     if (widget.level < 0) return 0;
@@ -63,8 +64,14 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
 
   void _showMole() {
     if (!mounted || _won) return;
+    final round = MoleRound.spawn(
+      holes: _holes,
+      avoid: _lastHole,
+      random: _rng,
+    );
+    _lastHole = round.active;
     setState(() {
-      _round = MoleRound.spawn(holes: _holes, random: _rng);
+      _round = round;
       _busy = false;
     });
     _hide?.cancel();
@@ -108,6 +115,7 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
       _hits = 0;
       _won = false;
       _busy = false;
+      _lastHole = -1;
       _round = MoleRound.empty();
     });
     _scheduleSpawn(const Duration(milliseconds: 500));
@@ -155,18 +163,26 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [
-                            Color(0xFFC8F0A0),
-                            Color(0xFF8FD18A),
-                            Color(0xFF6BB86F),
+                            Color(0xFFB3E884),
+                            Color(0xFF7CC868),
+                            Color(0xFF53A355),
                           ],
                         ),
                         borderRadius: BorderRadius.circular(36),
-                        border: Border.all(color: Colors.white, width: 4),
+                        border: Border.all(
+                          color: const Color(0xFFC98B52),
+                          width: 6,
+                        ),
                         boxShadow: const [
                           BoxShadow(
-                            color: Color(0x22000000),
-                            blurRadius: 18,
-                            offset: Offset(0, 8),
+                            color: Color(0xFF8C5A2B),
+                            blurRadius: 0,
+                            offset: Offset(0, 7),
+                          ),
+                          BoxShadow(
+                            color: Color(0x2E000000),
+                            blurRadius: 22,
+                            offset: Offset(0, 14),
                           ),
                         ],
                       ),
@@ -235,11 +251,35 @@ class _GrassDots extends StatelessWidget {
 class _GrassPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
-    final tuft = Paint()..color = const Color(0x3380B84E);
-    for (var i = 0; i < 18; i++) {
-      final x = (i * 47 % size.width);
-      final y = (i * 73 % size.height);
-      canvas.drawCircle(Offset(x, y), 8 + (i % 4).toDouble(), tuft);
+    final blade = Paint()
+      ..color = const Color(0x553B7D38)
+      ..strokeWidth = 2.2
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+    final lightBlade = Paint()
+      ..color = const Color(0x44E6FFB8)
+      ..strokeWidth = 1.8
+      ..strokeCap = StrokeCap.round
+      ..style = PaintingStyle.stroke;
+
+    for (var i = 0; i < 20; i++) {
+      final x = ((i * 53 + 22) % size.width);
+      final y = ((i * 79 + 18) % size.height);
+      final p = i.isEven ? blade : lightBlade;
+      canvas.drawLine(Offset(x, y), Offset(x - 4, y - 9), p);
+      canvas.drawLine(Offset(x, y), Offset(x + 4, y - 8), p);
+    }
+
+    // Tiny meadow wildflowers
+    for (var i = 0; i < 6; i++) {
+      final x = ((i * 89 + 34) % (size.width - 30)) + 15;
+      final y = ((i * 67 + 28) % (size.height - 30)) + 15;
+      canvas.drawCircle(Offset(x, y), 4.2, Paint()..color = Colors.white70);
+      canvas.drawCircle(
+        Offset(x, y),
+        2.0,
+        Paint()..color = i.isEven ? const Color(0xFFFFD54F) : const Color(0xFFFF80AB),
+      );
     }
   }
 
@@ -260,53 +300,100 @@ class _Hole extends StatelessWidget {
       child: Stack(
         alignment: Alignment.bottomCenter,
         children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
+          // Outer grass shadow ring
+          Container(
+            decoration: const BoxDecoration(
               shape: BoxShape.circle,
-              gradient: const RadialGradient(
-                colors: [Color(0xFF3D2414), Color(0xFF6B4226)],
-              ),
-              border: Border.all(color: const Color(0xFF2A160C), width: 3),
-              boxShadow: const [
+              boxShadow: [
                 BoxShadow(
-                  color: Color(0x44000000),
+                  color: Color(0x38204B1E),
                   blurRadius: 8,
-                  offset: Offset(0, 4),
+                  offset: Offset(0, 5),
                 ),
               ],
             ),
+          ),
+          // Sculpted 3D dirt mound rim
+          DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Color(0xFF9E6B43),
+                  Color(0xFF6B4226),
+                  Color(0xFF422514),
+                ],
+              ),
+              border: Border.all(color: const Color(0xFF3A1F0F), width: 2.5),
+            ),
             child: const SizedBox.expand(),
           ),
+          // Deep subterranean burrow interior
           Padding(
-            padding: const EdgeInsets.all(10),
+            padding: const EdgeInsets.all(8),
             child: DecoratedBox(
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF1E1008).withValues(alpha: 0.55),
+                gradient: RadialGradient(
+                  center: const Alignment(0, -0.25),
+                  colors: [
+                    const Color(0xFF140A05),
+                    const Color(0xFF2B160B),
+                  ],
+                ),
               ),
               child: const SizedBox.expand(),
             ),
           ),
+          // Popping mole clipped cleanly to the burrow opening
           ClipOval(
             child: SizedBox.expand(
               child: Align(
                 alignment: Alignment.bottomCenter,
                 child: AnimatedSlide(
-                  offset: up ? const Offset(0, 0.08) : const Offset(0, 1.1),
+                  offset: up ? const Offset(0, 0.04) : const Offset(0, 1.15),
                   duration: Duration(
-                    milliseconds: reduceMotion(context) ? 0 : 280,
+                    milliseconds: reduceMotion(context) ? 0 : 250,
                   ),
                   curve: Curves.easeOutBack,
                   child: AnimatedScale(
-                    scale: up ? 1 : 0.4,
+                    scale: up ? 1.04 : 0.4,
                     duration: Duration(
-                      milliseconds: reduceMotion(context) ? 0 : 240,
+                      milliseconds: reduceMotion(context) ? 0 : 220,
                     ),
                     curve: Curves.easeOutBack,
                     child: const Padding(
-                      padding: EdgeInsets.only(bottom: 6),
-                      child: EmojiIcon('🐹', size: 44),
+                      padding: EdgeInsets.only(bottom: 8),
+                      child: EmojiIcon('🐹', size: 54),
                     ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          // Front dirt lip so the mole genuinely emerges from behind the earth
+          Positioned(
+            bottom: 0,
+            left: 8,
+            right: 8,
+            height: 14,
+            child: IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0xFF8A5934), Color(0xFF5A361C)],
+                  ),
+                  borderRadius: const BorderRadius.vertical(
+                    bottom: Radius.circular(30),
+                    top: Radius.circular(8),
+                  ),
+                  border: Border.all(
+                    color: const Color(0xFF3E2210),
+                    width: 1.5,
                   ),
                 ),
               ),

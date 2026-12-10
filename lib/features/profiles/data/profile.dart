@@ -64,7 +64,9 @@ class Profile {
 
   /// Applies gender and, when still on a stock color, flips to that gender's default.
   Profile withKidGender(KidGender gender) {
-    final nextAccent = isStockKidAccent(accentArgb) ? gender.defaultAccent.toARGB32() : accentArgb;
+    final nextAccent = isStockKidAccent(accentArgb)
+        ? gender.defaultAccent.toARGB32()
+        : accentArgb;
     var next = copyWith(kidGender: gender, accentArgb: nextAccent);
     if (next.imagePath == null && next.preset == null) {
       next = next.copyWith(emoji: gender.defaultEmoji);
@@ -107,4 +109,13 @@ class Profile {
       preset: 'assets/avatars/mom_1.svg',
     ),
   };
+
+  /// Second child. Saved data for the original child stays on [defaults].
+  static const secondChild = Profile(
+    id: ProfileId.kid,
+    name: 'مروان',
+    emoji: '👦',
+    preset: 'assets/avatars/kid_7.svg',
+    kidGender: KidGender.boy,
+  );
 }

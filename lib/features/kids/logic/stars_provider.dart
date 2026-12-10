@@ -2,6 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/dates.dart';
 import '../../../core/storage/storage.dart';
+import '../../profiles/logic/profiles_provider.dart';
+import '../pet/pet_provider.dart';
 
 class StarBehavior {
   const StarBehavior(this.emoji, this.label);
@@ -87,9 +89,13 @@ final starsProvider = NotifierProvider<StarsNotifier, StarState>(
 );
 
 class StarsNotifier extends Notifier<StarState> {
+  int _child = 0;
+
   @override
   StarState build() {
-    final raw = Storage.read(StorageKeys.stars) as Map?;
+    _child = ref.watch(activeChildIndexProvider);
+    final raw =
+        Storage.read(storageKeyForChild(StorageKeys.stars, _child)) as Map?;
     return raw == null
         ? const StarState()
         : StarState.fromJson(Map<String, dynamic>.from(raw));
@@ -97,16 +103,26 @@ class StarsNotifier extends Notifier<StarState> {
 
   Future<void> _set(StarState s) {
     state = s;
-    return Storage.write(StorageKeys.stars, s.toJson());
+    return Storage.write(
+      storageKeyForChild(StorageKeys.stars, _child),
+      s.toJson(),
+    );
   }
 
-  Future<void> give(String label) => _set(
-    state.copyWith(
-      date: dateKey(DateTime.now()),
-      today: [...state.todayStars, label],
-      total: state.total + 1,
-    ),
-  );
+  Future<void> give(String label) async {
+    await _set(
+      state.copyWith(
+        date: dateKey(DateTime.now()),
+        today: [...state.todayStars, label],
+        total: state.total + 1,
+      ),
+    );
+    await ref.read(petProvider.notifier).reward(
+      treats: 1,
+      xp: 12,
+      reason: label,
+    );
+  }
 
   Future<void> undo() {
     final today = state.todayStars;

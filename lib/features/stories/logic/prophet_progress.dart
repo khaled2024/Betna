@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/storage.dart';
+import '../../kids/pet/pet_provider.dart';
 
 final prophetProgressProvider =
     NotifierProvider<ProphetProgressNotifier, List<String>>(
@@ -23,6 +24,11 @@ class ProphetProgressNotifier extends Notifier<List<String>> {
     if (clean.isEmpty || state.contains(clean)) return;
     state = [...state, clean];
     await Storage.write(StorageKeys.prophetStoryStars, state);
+    await ref.read(petProvider.notifier).reward(
+      treats: 2,
+      xp: 20,
+      reason: 'قصة أنبياء 🕌',
+    );
   }
 }
 

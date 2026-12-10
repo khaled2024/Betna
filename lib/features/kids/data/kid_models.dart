@@ -1,31 +1,121 @@
+import 'package:flutter/material.dart';
+
+/// Clear kid-friendly video categories.
+enum VideoCategory { cartoon, islamic, learning, songs }
+
+extension VideoCategoryInfo on VideoCategory {
+  String get emoji => switch (this) {
+    VideoCategory.cartoon => '🎬',
+    VideoCategory.islamic => '🕌',
+    VideoCategory.learning => '🎓',
+    VideoCategory.songs => '🎵',
+  };
+
+  String label({required bool arabic}) => switch (this) {
+    VideoCategory.cartoon => arabic ? 'كرتون' : 'Cartoon',
+    VideoCategory.islamic => arabic ? 'قرآن وأدعية' : 'Quran & Duas',
+    VideoCategory.learning => arabic ? 'تعليمي' : 'Learning',
+    VideoCategory.songs => arabic ? 'أغاني' : 'Songs',
+  };
+
+  Color get color => switch (this) {
+    VideoCategory.cartoon => const Color(0xFFFF6F9C),
+    VideoCategory.islamic => const Color(0xFF1F8750),
+    VideoCategory.learning => const Color(0xFF3B82F6),
+    VideoCategory.songs => const Color(0xFFF59E0B),
+  };
+
+  /// Finishing an Islamic or Educational video rewards the child's virtual pet.
+  bool get givesPetTreat =>
+      this == VideoCategory.islamic || this == VideoCategory.learning;
+
+  /// Guesses a sensible category from a video title or search query.
+  static VideoCategory guess(String text) {
+    final lower = text.toLowerCase();
+    const islamicKeys = [
+      'قرآن', 'قران', 'سورة', 'أنبياء', 'انبياء', 'دعاء', 'أدعية', 'ادعية',
+      'أذكار', 'اذكار', 'صلاة', 'وضوء', 'سيرة', 'النبي', 'رمضان', 'مسلم',
+      'إسلام', 'اسلام', 'نوح', 'آدم', 'يوسف', 'إبراهيم', 'موسى', 'يونس',
+      'quran', 'dua', 'prophet', 'islamic', 'nasheed', 'salah', 'wudu',
+    ];
+    for (final k in islamicKeys) {
+      if (lower.contains(k)) return VideoCategory.islamic;
+    }
+    const learningKeys = [
+      'تعليم', 'حروف', 'أرقام', 'ارقام', 'عد', 'ألوان', 'الوان', 'أشكال',
+      'اشكال', 'حيوانات', 'إنجليزي', 'انجليزي', 'علوم', 'تجارب', 'رسم',
+      'صلصال', 'أشغال', 'اشغال', 'قراءة', 'كتابة', 'حساب',
+      'abc', 'phonics', 'number', 'count', 'color', 'shape', 'learn',
+      'science', 'draw', 'craft', 'alphabet', 'animal',
+    ];
+    for (final k in learningKeys) {
+      if (lower.contains(k)) return VideoCategory.learning;
+    }
+    const songKeys = [
+      'أغني', 'اغني', 'أغاني', 'اغاني', 'أنشود', 'انشود', 'أناشيد', 'اناشيد',
+      'نشيد', 'baby shark', 'song', 'lullaby', 'cocomelon', 'music', 'nursery',
+    ];
+    for (final k in songKeys) {
+      if (lower.contains(k)) return VideoCategory.songs;
+    }
+    return VideoCategory.cartoon;
+  }
+}
+
 class KidVideo {
   const KidVideo({
     required this.id,
     required this.youtubeId,
     required this.title,
     required this.isShort,
+    this.category = VideoCategory.cartoon,
   });
 
   final String id;
   final String youtubeId;
   final String title;
   final bool isShort;
+  final VideoCategory category;
 
   String get thumbnailUrl => 'https://i.ytimg.com/vi/$youtubeId/hqdefault.jpg';
+
+  KidVideo copyWith({
+    String? id,
+    String? youtubeId,
+    String? title,
+    bool? isShort,
+    VideoCategory? category,
+  }) => KidVideo(
+    id: id ?? this.id,
+    youtubeId: youtubeId ?? this.youtubeId,
+    title: title ?? this.title,
+    isShort: isShort ?? this.isShort,
+    category: category ?? this.category,
+  );
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'youtubeId': youtubeId,
     'title': title,
     'isShort': isShort,
+    'category': category.name,
   };
 
-  factory KidVideo.fromJson(Map<String, dynamic> j) => KidVideo(
-    id: j['id'] as String,
-    youtubeId: j['youtubeId'] as String,
-    title: j['title'] as String,
-    isShort: j['isShort'] as bool? ?? false,
-  );
+  factory KidVideo.fromJson(Map<String, dynamic> j) {
+    final title = j['title'] as String;
+    final rawCat = j['category'] as String?;
+    final cat = rawCat != null
+        ? (VideoCategory.values.asNameMap()[rawCat] ??
+            VideoCategoryInfo.guess(title))
+        : VideoCategoryInfo.guess(title);
+    return KidVideo(
+      id: j['id'] as String,
+      youtubeId: j['youtubeId'] as String,
+      title: title,
+      isShort: j['isShort'] as bool? ?? false,
+      category: cat,
+    );
+  }
 }
 
 class KidSettings {

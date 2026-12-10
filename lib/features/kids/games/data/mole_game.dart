@@ -1,19 +1,42 @@
 import 'dart:math';
 
-/// Hits needed to clear each level. Same board, more taps.
-const moleHits = [6, 8, 10];
+/// How long the mole stays up, in milliseconds.
+/// The length is the number of levels. The live timing is in [moleStayFor]
+/// so a reload picks up a slower pace.
+const moleStayMs = [3400, 2800, 2300];
 
-/// How long the mole stays up, in milliseconds. Faster each level.
-const moleStayMs = [1500, 900, 480];
+int moleHitsFor(int level) {
+  switch (_moleIndex(level)) {
+    case 0:
+      return 5;
+    case 1:
+      return 6;
+    default:
+      return 8;
+  }
+}
 
-/// Pause before the next mole pops, in milliseconds.
-const moleGapMs = [480, 260, 120];
+int moleStayFor(int level) {
+  switch (_moleIndex(level)) {
+    case 0:
+      return 3400;
+    case 1:
+      return 2800;
+    default:
+      return 2300;
+  }
+}
 
-int moleHitsFor(int level) => moleHits[_moleIndex(level)];
-
-int moleStayFor(int level) => moleStayMs[_moleIndex(level)];
-
-int moleGapFor(int level) => moleGapMs[_moleIndex(level)];
+int moleGapFor(int level) {
+  switch (_moleIndex(level)) {
+    case 0:
+      return 900;
+    case 1:
+      return 750;
+    default:
+      return 600;
+  }
+}
 
 int _moleIndex(int level) {
   if (level < 0) return 0;
@@ -32,9 +55,18 @@ class MoleRound {
 
   factory MoleRound.empty() => const MoleRound(active: -1);
 
-  factory MoleRound.spawn({required int holes, Random? random}) {
+  factory MoleRound.spawn({
+    required int holes,
+    int avoid = -1,
+    Random? random,
+  }) {
+    final rng = random ?? Random();
     final count = holes < 1 ? 1 : holes;
-    return MoleRound(active: (random ?? Random()).nextInt(count));
+    if (count == 1 || avoid < 0 || avoid >= count) {
+      return MoleRound(active: rng.nextInt(count));
+    }
+    final pick = rng.nextInt(count - 1);
+    return MoleRound(active: pick >= avoid ? pick + 1 : pick);
   }
 }
 

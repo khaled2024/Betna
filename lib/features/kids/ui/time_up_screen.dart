@@ -83,7 +83,9 @@ class TimeUpScreen extends ConsumerWidget {
         if (!timeUp && context.mounted) {
           Navigator.pushReplacement(
             context,
-            CupertinoPageRoute(builder: (_) => const KidsPlayerScreen()),
+            CupertinoPageRoute(
+              builder: (_) => const KidsPlayerScreen(lockExit: true),
+            ),
           );
         }
       case _Unlock.extra:
@@ -91,7 +93,9 @@ class TimeUpScreen extends ConsumerWidget {
         if (context.mounted) {
           Navigator.pushReplacement(
             context,
-            CupertinoPageRoute(builder: (_) => const KidsPlayerScreen()),
+            CupertinoPageRoute(
+              builder: (_) => const KidsPlayerScreen(lockExit: true),
+            ),
           );
         }
       case _Unlock.exit:

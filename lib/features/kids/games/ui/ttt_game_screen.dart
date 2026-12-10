@@ -137,28 +137,56 @@ class _TttGameScreenState extends ConsumerState<TttGameScreen> {
                   child: SizedBox(
                     width: side,
                     height: side,
-                    child: KidsStage(
-                      padding: const EdgeInsets.all(16),
-                      color: const Color(0xFFF7F2FF),
-                      borderColor: const Color(0xFFD9D0F5),
-                      child: GridView.builder(
-                        physics: const NeverScrollableScrollPhysics(),
-                        gridDelegate:
-                            const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 3,
-                              mainAxisSpacing: 12,
-                              crossAxisSpacing: 12,
-                            ),
-                        itemCount: 9,
-                        itemBuilder: (context, index) {
-                          final mark = _board.cells[index];
-                          return _Cell(
-                            key: ValueKey('ttt-$index-${mark.name}'),
-                            mark: mark,
-                            accent: accent,
-                            onTap: _board.finished ? null : () => _tap(index),
-                          );
-                        },
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                          colors: [
+                            Color(0xFFEAC59A),
+                            Color(0xFFD6A472),
+                            Color(0xFFBC8552),
+                          ],
+                        ),
+                        borderRadius: BorderRadius.circular(34),
+                        border: Border.all(
+                          color: const Color(0xFFF6DFC2),
+                          width: 3.5,
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0xFF8E5D32),
+                            blurRadius: 0,
+                            offset: Offset(0, 8),
+                          ),
+                          BoxShadow(
+                            color: Color(0x282A1E3C),
+                            blurRadius: 24,
+                            offset: Offset(0, 16),
+                          ),
+                        ],
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: GridView.builder(
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              const SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 3,
+                                mainAxisSpacing: 12,
+                                crossAxisSpacing: 12,
+                              ),
+                          itemCount: 9,
+                          itemBuilder: (context, index) {
+                            final mark = _board.cells[index];
+                            return _Cell(
+                              key: ValueKey('ttt-$index-${mark.name}'),
+                              mark: mark,
+                              accent: accent,
+                              onTap: _board.finished ? null : () => _tap(index),
+                            );
+                          },
+                        ),
                       ),
                     ),
                   ),
@@ -259,31 +287,36 @@ class _Cell extends StatelessWidget {
                   end: Alignment.bottomRight,
                   colors: kid
                       ? [
-                          accent.withValues(alpha: 0.22),
-                          accent.withValues(alpha: 0.08),
+                          Colors.white,
+                          Color.lerp(accent, Colors.white, 0.78)!,
                         ]
-                      : const [Color(0xFFDCEBFF), Color(0xFFEFF5FF)],
+                      : const [Colors.white, Color(0xFFDCEBFF)],
                 )
               : const LinearGradient(
-                  colors: [Color(0xFFFFFFFF), Color(0xFFF4F1FB)],
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFFC49263), Color(0xFFD7A87A)],
                 ),
-          borderRadius: BorderRadius.circular(24),
+          borderRadius: BorderRadius.circular(22),
           border: Border.all(
             color: filled
-                ? (kid
-                      ? accent.withValues(alpha: 0.45)
-                      : const Color(0xFF7AA8E0))
-                : const Color(0x14000000),
-            width: 2,
+                ? (kid ? accent : const Color(0xFF4A90D9))
+                : const Color(0xFF9C6C40).withValues(alpha: 0.45),
+            width: filled ? 2.5 : 1.5,
           ),
           boxShadow: filled
               ? [
                   BoxShadow(
                     color: (kid ? accent : const Color(0xFF4A90D9)).withValues(
-                      alpha: 0.18,
+                      alpha: 0.35,
                     ),
-                    blurRadius: 10,
+                    blurRadius: 0,
                     offset: const Offset(0, 4),
+                  ),
+                  const BoxShadow(
+                    color: Color(0x22000000),
+                    blurRadius: 10,
+                    offset: Offset(0, 6),
                   ),
                 ]
               : const [],
@@ -295,10 +328,13 @@ class _Cell extends StatelessWidget {
             curve: Curves.easeOutBack,
             child: filled
                 ? EmojiIcon(kid ? '❌' : '⭕', size: 52)
-                : Icon(
-                    Icons.circle_outlined,
-                    color: const Color(0x22000000),
-                    size: 18,
+                : Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF8C5D33).withValues(alpha: 0.32),
+                    ),
                   ),
           ),
         ),

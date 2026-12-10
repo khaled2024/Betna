@@ -894,47 +894,59 @@ abstract final class FoodArt {
     }
 
     if (moving && appearT > 0) {
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: stage + const Offset(0, 10),
-          width: 132,
-          height: 48,
-        ),
-        Paint()
-          ..color = const Color(0xFFE7C4A2)
-              .withValues(alpha: 0.38 * (1 - fly) * appear.clamp(0.0, 1.0)),
-      );
+      final boardAlpha = (1 - fly) * appear.clamp(0.0, 1.0);
+      final recoil = _chopRecoil(cutT, flyT);
+      _cuttingBoard(canvas, stage, boardAlpha, recoil);
       final wholeOpacity = appear.clamp(0.0, 1.0) * (1 - cutT);
       _layer(canvas, wholeOpacity, () {
         final scale = appear.clamp(0.2, 1.12);
         canvas.save();
-        canvas.translate(stage.dx, stage.dy);
+        canvas.translate(stage.dx, stage.dy + recoil);
         canvas.scale(scale);
         canvas.translate(-stage.dx, -stage.dy);
         whole(canvas, food, stage, 28);
         canvas.restore();
       });
-      if (cutT > 0.02 && cutT < 0.92 && flyT < 0.08) {
-        final x = ui.lerpDouble(stage.dx - 74, stage.dx + 78, cutT)!;
-        _knife(canvas, Offset(x, stage.dy));
-      }
     }
 
-    final pieceOpacity = moving ? (cutT * 1.7).clamp(0.0, 1.0) : 1.0;
+    final pieceOpacity = moving ? (cutT * 1.9).clamp(0.0, 1.0) : 1.0;
     final pieces = _specs[food] ?? _extraPieces;
     _layer(canvas, pieceOpacity, () {
       for (var i = 0; i < pieces.length; i++) {
         final spec = pieces[i];
-        final from = stage + Offset.lerp(spec.packed, spec.spread, cut)!;
+        final sliceDelay = i * 0.16;
+        final pieceCut = moving
+            ? Curves.easeOutBack.transform(
+                ((cutT - sliceDelay) / 0.42).clamp(0.0, 1.0),
+              )
+            : 1.0;
+        final hop = moving && flyT == 0
+            ? -math.sin(((cutT - sliceDelay) / 0.35).clamp(0.0, 1.0) * math.pi) *
+                  9
+            : 0.0;
+        final pFlyT = moving
+            ? ((flyT - i * 0.06) / 0.82).clamp(0.0, 1.0)
+            : 1.0;
+        final pFly = Curves.easeInOutCubic.transform(pFlyT);
+        final arcLift = moving ? -math.sin(pFly * math.pi) * 26 : 0.0;
+        final from =
+            stage +
+            Offset.lerp(spec.packed, spec.spread, pieceCut.clamp(0.0, 1.15))! +
+            Offset(0, hop);
         final to = layout.point(home, spec.slot);
-        final pos = Offset.lerp(from, to, fly)!;
-        final angle = ui.lerpDouble(spec.packedAngle, spec.slotAngle, fly)!;
+        final pos = Offset.lerp(from, to, pFly)! + Offset(0, arcLift);
+        final angle = ui.lerpDouble(spec.packedAngle, spec.slotAngle, pFly)!;
         final landed =
             math.min(home.width * 0.34, home.height * 0.2) * spec.scale;
-        final unit = ui.lerpDouble(16 * spec.scale, landed, fly)! * bounce;
+        final unit = ui.lerpDouble(16 * spec.scale, landed, pFly)! * bounce;
         _piece(canvas, food, pos, unit, angle, i);
       }
     });
+
+    if (moving && cutT > 0.01 && cutT < 0.96 && flyT < 0.08) {
+      _chopBurst(canvas, stage, cutT, food.corner);
+      _chefKnife(canvas, stage, cutT);
+    }
   }
 }
 
@@ -1345,21 +1357,10 @@ void _paintPhoto(
   required double bounce,
   required bool moving,
 }) {
+  final recoil = moving ? _chopRecoil(cutT, flyT) : 0.0;
   if (moving && appearT > 0) {
-    canvas.drawOval(
-      Rect.fromCenter(
-        center: stage + const Offset(0, 10),
-        width: 132,
-        height: 48,
-      ),
-      Paint()
-        ..color = const Color(0xFFE7C4A2)
-            .withValues(alpha: 0.38 * (1 - fly) * appear.clamp(0.0, 1.0)),
-    );
-    if (cutT > 0.02 && cutT < 0.92 && flyT < 0.08) {
-      final x = ui.lerpDouble(stage.dx - 74, stage.dx + 78, cutT)!;
-      _knife(canvas, Offset(x, stage.dy));
-    }
+    final boardAlpha = (1 - fly) * appear.clamp(0.0, 1.0);
+    _cuttingBoard(canvas, stage, boardAlpha, recoil);
   }
 
   final pieceOpacity = moving ? appear.clamp(0.0, 1.0) : 1.0;
@@ -1369,20 +1370,47 @@ void _paintPhoto(
   _layer(canvas, pieceOpacity, () {
     for (var i = 0; i < pieces.length; i++) {
       final spec = pieces[i];
-      final from = stage + Offset.lerp(spec.packed, spec.spread, cut)!;
+      final sliceDelay = i * 0.16;
+      final pieceCut = moving
+          ? Curves.easeOutBack.transform(
+              ((cutT - sliceDelay) / 0.42).clamp(0.0, 1.0),
+            )
+          : 1.0;
+      final hop = moving && flyT == 0
+          ? -math.sin(((cutT - sliceDelay) / 0.34).clamp(0.0, 1.0) * math.pi) *
+                10
+          : 0.0;
+      final pFlyT = moving
+          ? ((flyT - i * 0.06) / 0.82).clamp(0.0, 1.0)
+          : 1.0;
+      final pFly = Curves.easeInOutCubic.transform(pFlyT);
+      final arcLift = moving ? -math.sin(pFly * math.pi) * 28 : 0.0;
+      final from =
+          stage +
+          Offset.lerp(spec.packed, spec.spread, pieceCut.clamp(0.0, 1.15))! +
+          Offset(0, hop + (flyT == 0 ? recoil : 0));
       final to = layout.point(home, spec.slot);
-      final pos = Offset.lerp(from, to, fly)!;
+      final pos = Offset.lerp(from, to, pFly)! + Offset(0, arcLift);
       final landed =
           math.min(home.width * 0.34, home.height * 0.2) * spec.scale;
-      final unit = ui.lerpDouble(17 * spec.scale, landed, fly)! * bounce * pop;
-      final tilt = (i - (pieces.length - 1) / 2) * 0.14;
+      final unit = ui.lerpDouble(17 * spec.scale, landed, pFly)! * bounce * pop;
+      final baseTilt = (i - (pieces.length - 1) / 2) * 0.14;
+      final chopWobble = moving && flyT == 0
+          ? math.sin(((cutT - sliceDelay) / 0.34).clamp(0.0, 1.0) * math.pi) *
+                (i.isEven ? -0.18 : 0.18)
+          : 0.0;
       canvas.save();
       canvas.translate(pos.dx, pos.dy);
-      canvas.rotate(tilt);
+      canvas.rotate(baseTilt + chopWobble);
       _drawSprite(canvas, photo, Offset.zero, unit * span, shadow: true);
       canvas.restore();
     }
   });
+
+  if (moving && cutT > 0.01 && cutT < 0.96 && flyT < 0.08) {
+    _chopBurst(canvas, stage, cutT, food.corner);
+    _chefKnife(canvas, stage, cutT);
+  }
 }
 
 void _drawSprite(
@@ -1940,46 +1968,232 @@ void _grain(Canvas canvas, Offset c, double u, double angle) {
   canvas.restore();
 }
 
-void _knife(Canvas canvas, Offset at) {
+double _chopRecoil(double cutT, double flyT) {
+  if (flyT > 0.05 || cutT <= 0.01 || cutT >= 0.98) return 0;
+  final local = (cutT * 3) % 1.0;
+  // Crisp downward thump right around local == 0.55
+  final dist = (local - 0.55).abs();
+  if (dist > 0.14) return 0;
+  return (1 - dist / 0.14) * 2.6;
+}
+
+void _cuttingBoard(Canvas canvas, Offset stage, double alpha, double recoil) {
+  if (alpha <= 0.01) return;
+  _layer(canvas, alpha, () {
+    final center = stage + Offset(0, 10 + recoil);
+    final rect = Rect.fromCenter(center: center, width: 176, height: 64);
+    final r = RRect.fromRectAndRadius(rect, const Radius.circular(18));
+
+    // Soft ambient shadow
+    canvas.drawRRect(
+      r.shift(const Offset(0, 8)),
+      Paint()
+        ..color = const Color(0x38000000)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 10),
+    );
+    // 3D wooden thickness edge
+    canvas.drawRRect(
+      r.shift(const Offset(0, 5)),
+      Paint()..color = const Color(0xFFB57F4C),
+    );
+    // Warm oak top face
+    canvas.drawRRect(
+      r,
+      Paint()
+        ..shader = ui.Gradient.linear(
+          rect.topLeft,
+          rect.bottomRight,
+          const [Color(0xFFF3D5B0), Color(0xFFE3B786), Color(0xFFD6A06B)],
+          const [0, 0.55, 1],
+        ),
+    );
+    // Subtle wood grain lines
+    canvas.save();
+    canvas.clipRRect(r);
+    final grain = Paint()
+      ..color = const Color(0x1C8B5A2B)
+      ..strokeWidth = 1.2
+      ..style = PaintingStyle.stroke;
+    for (final dy in const [-18.0, -7.0, 5.0, 16.0, 24.0]) {
+      final path = Path()
+        ..moveTo(rect.left - 4, center.dy + dy)
+        ..quadraticBezierTo(
+          center.dx,
+          center.dy + dy + (dy > 0 ? 3 : -3),
+          rect.right + 4,
+          center.dy + dy,
+        );
+      canvas.drawPath(path, grain);
+    }
+    // Inner juice groove
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.deflate(6), const Radius.circular(13)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..color = const Color(0x2A7A4B22),
+    );
+    canvas.restore();
+
+    // Cute hanging hole on the right side of the board
+    final hole = Offset(rect.right - 15, center.dy);
+    canvas.drawCircle(hole + const Offset(0, 1), 5, Paint()..color = const Color(0xFF9C6839));
+    canvas.drawCircle(hole, 4.2, Paint()..color = const Color(0xFFFFF6EC));
+  });
+}
+
+void _chopBurst(Canvas canvas, Offset stage, double cutT, LunchCorner corner) {
+  final step = (cutT * 3).floor().clamp(0, 2);
+  final local = (cutT * 3) - step;
+  if (local < 0.45 || local > 0.96) return;
+  final p = ((local - 0.45) / 0.51).clamp(0.0, 1.0);
+  final chopX = stage.dx + (step - 1) * 28.0;
+  final origin = Offset(chopX, stage.dy + 2);
+
+  // Crisp slice glint line on impact
+  if (p < 0.42) {
+    final g = 1 - (p / 0.42);
+    canvas.drawLine(
+      Offset(chopX, stage.dy - 24),
+      Offset(chopX, stage.dy + 22),
+      Paint()
+        ..color = Colors.white.withValues(alpha: 0.85 * g)
+        ..strokeWidth = 2.6 * g
+        ..strokeCap = StrokeCap.round,
+    );
+  }
+
+  // Tiny juicy droplets / crumbs bursting out
+  final color = switch (corner) {
+    LunchCorner.veg => const Color(0xFF3CB371),
+    LunchCorner.fruit => const Color(0xFFFF6B8B),
+    LunchCorner.protein => const Color(0xFFFFC233),
+    LunchCorner.carb => const Color(0xFFE59A4C),
+  };
+  final angles = const [-2.4, -1.9, -1.2, -0.7, -2.8];
+  for (var i = 0; i < angles.length; i++) {
+    final a = angles[i] + step * 0.12;
+    final dist = (14 + i * 5) * Curves.easeOut.transform(p);
+    final gravity = 16 * p * p;
+    final pt = origin + Offset(math.cos(a) * dist, math.sin(a) * dist + gravity);
+    canvas.drawCircle(
+      pt,
+      (3.2 - i * 0.3) * (1 - p * 0.7),
+      Paint()..color = color.withValues(alpha: (1 - p) * 0.9),
+    );
+  }
+}
+
+void _chefKnife(Canvas canvas, Offset stage, double cutT) {
+  final step = (cutT * 3).floor().clamp(0, 2);
+  final local = (cutT * 3) - step;
+
+  // Horizontal position moves cleanly between 3 chop spots
+  final targetX = stage.dx + (step - 1) * 28.0;
+  final prevX = step == 0 ? stage.dx - 46.0 : stage.dx + (step - 2) * 28.0;
+  final x = local < 0.35
+      ? ui.lerpDouble(prevX, targetX, Curves.easeOut.transform(local / 0.35))!
+      : targetX;
+
+  // Vertical chopping motion: raise -> fast chop down -> rebound
+  double liftY;
+  double pitch;
+  if (local < 0.35) {
+    final p = Curves.easeOut.transform(local / 0.35);
+    liftY = ui.lerpDouble(-18, -46, p)!;
+    pitch = ui.lerpDouble(-0.22, -0.48, p)!;
+  } else if (local < 0.56) {
+    final p = Curves.easeIn.transform((local - 0.35) / 0.21);
+    liftY = ui.lerpDouble(-46, 2, p)!;
+    pitch = ui.lerpDouble(-0.48, 0.08, p)!;
+  } else {
+    final p = Curves.easeOut.transform((local - 0.56) / 0.44);
+    liftY = ui.lerpDouble(2, -22, p)!;
+    pitch = ui.lerpDouble(0.08, -0.24, p)!;
+  }
+
   canvas.save();
-  canvas.translate(at.dx, at.dy);
-  canvas.rotate(-0.55);
-  canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-10, -1, 86, 10),
-      const Radius.circular(4),
-    ),
+  canvas.translate(x + 12, stage.dy + liftY);
+  canvas.rotate(pitch);
+
+  // Soft blade shadow on board
+  final shadowOffset = (48 + liftY).clamp(4.0, 48.0) * 0.16;
+  canvas.drawOval(
+    Rect.fromCenter(center: Offset(-22, 16 + shadowOffset), width: 64, height: 10),
     Paint()
-      ..color = const Color(0x33000000)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 3),
+      ..color = Colors.black.withValues(alpha: 0.16)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4),
   );
-  final blade = RRect.fromRectAndRadius(
-    const Rect.fromLTWH(-2, -4, 78, 8),
-    const Radius.circular(2),
-  );
-  canvas.drawRRect(blade, Paint()..color = const Color(0xFFD7E0E8));
-  canvas.drawRRect(
+
+  // Realistic tapered chef's blade (pointing left toward food)
+  final blade = Path()
+    ..moveTo(4, -8)
+    ..lineTo(-56, -7)
+    ..quadraticBezierTo(-74, -4, -76, 6)
+    ..quadraticBezierTo(-42, 12, 4, 10)
+    ..close();
+
+  canvas.drawPath(
     blade,
+    Paint()
+      ..shader = ui.Gradient.linear(
+        const Offset(-36, -8),
+        const Offset(-36, 12),
+        const [Color(0xFFF3F7FA), Color(0xFFD0DCE6), Color(0xFF9EB0C0)],
+        const [0, 0.65, 1],
+      ),
+  );
+  // Gleaming sharp lower edge
+  final edge = Path()
+    ..moveTo(-74, 6)
+    ..quadraticBezierTo(-40, 11.5, 4, 9.5);
+  canvas.drawPath(
+    edge,
     Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 1.6
-      ..color = const Color(0xFF5E6C78),
+      ..color = Colors.white.withValues(alpha: 0.92),
   );
-  canvas.drawLine(
-    const Offset(6, -1.4),
-    const Offset(70, -1.4),
+  // Subtle blade outline
+  canvas.drawPath(
+    blade,
     Paint()
-      ..color = Colors.white
-      ..strokeWidth = 1.4
-      ..strokeCap = StrokeCap.round,
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..color = const Color(0xFF5D6D7E),
   );
+
+  // Metallic bolster
   canvas.drawRRect(
     RRect.fromRectAndRadius(
-      const Rect.fromLTWH(-32, -8, 32, 16),
-      const Radius.circular(5),
+      const Rect.fromLTWH(2, -8, 8, 17),
+      const Radius.circular(2.5),
     ),
-    Paint()..color = const Color(0xFFC2532A),
+    Paint()..color = const Color(0xFFB4C2CE),
   );
+
+  // Ergonomic walnut handle
+  final handle = RRect.fromRectAndCorners(
+    const Rect.fromLTWH(9, -7, 36, 14),
+    topRight: const Radius.circular(7),
+    bottomRight: const Radius.circular(7),
+    topLeft: const Radius.circular(2),
+    bottomLeft: const Radius.circular(2),
+  );
+  canvas.drawRRect(
+    handle,
+    Paint()
+      ..shader = ui.Gradient.linear(
+        const Offset(9, -7),
+        const Offset(9, 7),
+        const [Color(0xFF7B4B2A), Color(0xFF5A3319), Color(0xFF3E2210)],
+        const [0, 0.55, 1],
+      ),
+  );
+  // Brass rivets on handle
+  for (final rx in const [18.0, 32.0]) {
+    canvas.drawCircle(Offset(rx, 0), 2.1, Paint()..color = const Color(0xFFE7C582));
+  }
   canvas.restore();
 }
 

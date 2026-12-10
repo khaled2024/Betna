@@ -47,6 +47,36 @@ class Meal {
   );
 }
 
+/// One thing bought inside a budget section, with what it cost.
+class SectionPurchase {
+  const SectionPurchase({
+    required this.id,
+    required this.name,
+    required this.amount,
+  });
+
+  final String id;
+  final String name;
+  final double amount;
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'amount': amount};
+
+  factory SectionPurchase.fromJson(
+    Map<String, dynamic> j, {
+    String fallbackId = '',
+  }) {
+    final id = (j['id'] as String?)?.trim() ?? '';
+    return SectionPurchase(
+      id: id.isEmpty ? fallbackId : id,
+      name: (j['name'] as String?)?.trim() ?? '',
+      amount: (j['amount'] as num?)?.toDouble() ?? 0,
+    );
+  }
+}
+
+double sectionPurchaseTotal(List<SectionPurchase> lines) =>
+    lines.fold<double>(0.0, (sum, line) => sum + line.amount);
+
 /// Meals of one week, keyed by [DateTime.weekday].
 typedef WeekPlan = Map<int, String>;
 
@@ -59,6 +89,7 @@ class ShoppingState {
     this.extras = const [],
     this.prices = const {},
     this.consumed = const {},
+    this.purchases = const {},
     this.hidden = const {},
   });
 
@@ -69,25 +100,47 @@ class ShoppingState {
   final Map<String, double> prices;
 
   /// How much was spent from each section's budget, in pounds.
+  ///
+  /// When [purchases] exist for a section, those lines are the source of truth
+  /// and this map is kept in sync with their sum.
   final Map<String, double> consumed;
+
+  /// What was bought inside each section: name + price.
+  final Map<String, List<SectionPurchase>> purchases;
 
   /// Meal ingredients dismissed from this week's list.
   final Set<String> hidden;
 
-  /// Actual money spent (sum of consumed amounts).
-  double get spent => consumed.values.fold(0, (a, b) => a + b);
+  /// Spent on one section. Purchase lines win over a typed lump sum.
+  double spentFor(String item) {
+    final lines = purchases[item];
+    if (lines != null && lines.isNotEmpty) return sectionPurchaseTotal(lines);
+    return consumed[item] ?? 0;
+  }
+
+  /// Actual money spent (sum of section totals).
+  double get spent {
+    final names = <String>{...consumed.keys, ...purchases.keys};
+    var total = 0.0;
+    for (final name in names) {
+      total += spentFor(name);
+    }
+    return total;
+  }
 
   ShoppingState copyWith({
     Set<String>? checked,
     List<String>? extras,
     Map<String, double>? prices,
     Map<String, double>? consumed,
+    Map<String, List<SectionPurchase>>? purchases,
     Set<String>? hidden,
   }) => ShoppingState(
     checked: checked ?? this.checked,
     extras: extras ?? this.extras,
     prices: prices ?? this.prices,
     consumed: consumed ?? this.consumed,
+    purchases: purchases ?? this.purchases,
     hidden: hidden ?? this.hidden,
   );
 
@@ -96,6 +149,10 @@ class ShoppingState {
     'extras': extras,
     'prices': prices,
     'consumed': consumed,
+    'purchases': {
+      for (final e in purchases.entries)
+        e.key: [for (final line in e.value) line.toJson()],
+    },
     'hidden': hidden.toList(),
   };
 
@@ -116,9 +173,44 @@ class ShoppingState {
       extras: List<String>.from(j['extras'] as List? ?? const []),
       prices: prices,
       consumed: consumed,
+      purchases: _readPurchases(j['purchases']),
       hidden: Set<String>.from(j['hidden'] as List? ?? const []),
     );
   }
+}
+
+Map<String, List<SectionPurchase>> _readPurchases(Object? raw) {
+  if (raw is! Map) return const {};
+  final out = <String, List<SectionPurchase>>{};
+  for (final entry in raw.entries) {
+    final rows = entry.value;
+    if (rows is! List) continue;
+    final lines = <SectionPurchase>[];
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      if (row is! Map) continue;
+      final line = SectionPurchase.fromJson(
+        Map<String, dynamic>.from(row),
+        fallbackId: '${entry.key}-$i',
+      );
+      if (line.amount <= 0) continue;
+      lines.add(line);
+    }
+    if (lines.isNotEmpty) out[entry.key.toString()] = lines;
+  }
+  return out;
+}
+
+/// Money spoken for by [items]: each section counts as the larger of its
+/// budget and what was already bought inside it.
+double shoppingPlanned(ShoppingState state, Iterable<String> items) {
+  var total = 0.0;
+  for (final item in items) {
+    final allocated = state.prices[item] ?? 0;
+    final used = state.spentFor(item);
+    total += allocated > used ? allocated : used;
+  }
+  return total;
 }
 
 /// Sums section spend for weeks that overlap [month] (Sat–Fri).

@@ -34,3 +34,24 @@ ParsedYoutubeLink? parseYoutubeLink(String input) {
   if (id == null || !_idPattern.hasMatch(id)) return null;
   return ParsedYoutubeLink(id, isShort: isShort);
 }
+
+final _playlistPattern = RegExp(r'^[A-Za-z0-9_-]{10,}$');
+
+/// Extracts a YouTube playlist ID from `youtube.com/playlist?list=...` or
+/// `watch?v=...&list=...` links.
+String? parseYoutubePlaylistId(String input) {
+  final text = input.trim();
+  if (text.isEmpty) return null;
+  final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
+  if (uri == null) return null;
+  final host =
+      uri.host.toLowerCase().replaceFirst(RegExp(r'^(www|m|music)\.'), '');
+  if (host != 'youtube.com' &&
+      host != 'youtube-nocookie.com' &&
+      host != 'youtu.be') {
+    return null;
+  }
+  final list = uri.queryParameters['list']?.trim();
+  if (list == null || !_playlistPattern.hasMatch(list)) return null;
+  return list;
+}

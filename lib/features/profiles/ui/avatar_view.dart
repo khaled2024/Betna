@@ -7,10 +7,16 @@ import '../../../app/theme.dart';
 import '../../../core/ui/motion.dart';
 import '../data/profile.dart';
 
-String avatarHeroTag(ProfileId id) => 'avatar-${id.name}';
+String avatarHeroTag(ProfileId id, {int? childSlot}) =>
+    id == ProfileId.kid ? 'avatar-kid-${childSlot ?? 0}' : 'avatar-${id.name}';
 
 class AvatarView extends StatelessWidget {
-  const AvatarView({super.key, required this.profile, required this.size, required this.color});
+  const AvatarView({
+    super.key,
+    required this.profile,
+    required this.size,
+    required this.color,
+  });
 
   final Profile profile;
   final double size;
@@ -26,7 +32,12 @@ class AvatarView extends StatelessWidget {
         ? null
         : preset != null
         ? ClipOval(
-            child: SvgPicture.asset(preset, width: size, height: size, fit: BoxFit.cover),
+            child: SvgPicture.asset(
+              preset,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+            ),
           )
         : EmojiIcon(profile.emoji, size: size * 0.55);
 
@@ -45,16 +56,25 @@ class AvatarView extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [color.withValues(alpha: 0.12), color.withValues(alpha: 0.32)],
+            colors: [
+              color.withValues(alpha: 0.12),
+              color.withValues(alpha: 0.32),
+            ],
           ),
           border: Border.all(
             color: isDarkOf(context) ? cardColorOf(context) : Colors.white,
             width: size * 0.04,
           ),
           boxShadow: [
-            BoxShadow(color: color.withValues(alpha: 0.35), blurRadius: size * 0.15, offset: Offset(0, size * 0.05)),
+            BoxShadow(
+              color: color.withValues(alpha: 0.35),
+              blurRadius: size * 0.15,
+              offset: Offset(0, size * 0.05),
+            ),
           ],
-          image: hasImage ? DecorationImage(image: FileImage(File(path)), fit: BoxFit.cover) : null,
+          image: hasImage
+              ? DecorationImage(image: FileImage(File(path)), fit: BoxFit.cover)
+              : null,
         ),
         clipBehavior: Clip.antiAlias,
         alignment: Alignment.center,

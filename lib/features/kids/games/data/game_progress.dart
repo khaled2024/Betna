@@ -5,6 +5,9 @@ class GameProgress {
     this.countCleared = 0,
     this.findCleared = 0,
     this.moleCleared = 0,
+    this.oddCleared = 0,
+    this.moreCleared = 0,
+    this.colorCleared = 0,
     this.snakesWins = 0,
     this.tttWins = 0,
   });
@@ -14,6 +17,9 @@ class GameProgress {
   final int countCleared;
   final int findCleared;
   final int moleCleared;
+  final int oddCleared;
+  final int moreCleared;
+  final int colorCleared;
   final int snakesWins;
   final int tttWins;
 
@@ -22,6 +28,9 @@ class GameProgress {
     int? countCleared,
     int? findCleared,
     int? moleCleared,
+    int? oddCleared,
+    int? moreCleared,
+    int? colorCleared,
     int? snakesWins,
     int? tttWins,
   }) => GameProgress(
@@ -29,6 +38,9 @@ class GameProgress {
     countCleared: countCleared ?? this.countCleared,
     findCleared: findCleared ?? this.findCleared,
     moleCleared: moleCleared ?? this.moleCleared,
+    oddCleared: oddCleared ?? this.oddCleared,
+    moreCleared: moreCleared ?? this.moreCleared,
+    colorCleared: colorCleared ?? this.colorCleared,
     snakesWins: snakesWins ?? this.snakesWins,
     tttWins: tttWins ?? this.tttWins,
   );
@@ -38,6 +50,9 @@ class GameProgress {
     'countCleared': countCleared,
     'findCleared': findCleared,
     'moleCleared': moleCleared,
+    'oddCleared': oddCleared,
+    'moreCleared': moreCleared,
+    'colorCleared': colorCleared,
     'snakesWins': snakesWins,
     'tttWins': tttWins,
   };
@@ -47,6 +62,9 @@ class GameProgress {
     countCleared: j['countCleared'] as int? ?? 0,
     findCleared: j['findCleared'] as int? ?? 0,
     moleCleared: j['moleCleared'] as int? ?? 0,
+    oddCleared: j['oddCleared'] as int? ?? 0,
+    moreCleared: j['moreCleared'] as int? ?? 0,
+    colorCleared: j['colorCleared'] as int? ?? 0,
     snakesWins: j['snakesWins'] as int? ?? 0,
     tttWins: j['tttWins'] as int? ?? 0,
   );

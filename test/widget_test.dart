@@ -118,6 +118,46 @@ void main() {
       expect(items, ['rice', 'item 0', 'item 1']);
     });
 
+    test('purchase lines replace a typed lump sum', () {
+      const state = ShoppingState(
+        consumed: {'منظفات': 10},
+        purchases: {
+          'منظفات': [
+            SectionPurchase(id: '1', name: 'كلور', amount: 40),
+            SectionPurchase(id: '2', name: 'صابون', amount: 25),
+          ],
+        },
+      );
+      expect(state.spentFor('منظفات'), 65);
+      expect(state.spent, 65);
+    });
+
+    test(
+      'planned total uses the larger of the section budget and purchases',
+      () {
+        const state = ShoppingState(
+          prices: {'منظفات': 2000, 'أكل': 5000},
+          purchases: {
+            'منظفات': [SectionPurchase(id: '1', name: 'كلور', amount: 40)],
+          },
+        );
+        expect(shoppingPlanned(state, ['منظفات', 'أكل', 'فاكهة']), 7000);
+      },
+    );
+
+    test('purchases survive json', () {
+      const state = ShoppingState(
+        purchases: {
+          'منظفات': [SectionPurchase(id: '1', name: 'كلور', amount: 40)],
+        },
+        consumed: {'منظفات': 40},
+      );
+      final again = ShoppingState.fromJson(state.toJson());
+      expect(again.purchases['منظفات']!.single.name, 'كلور');
+      expect(again.purchases['منظفات']!.single.amount, 40);
+      expect(again.spent, 40);
+    });
+
     test('month spend includes a week that started last month', () {
       final shopping = {
         '2026-11-28': const ShoppingState(
@@ -126,10 +166,7 @@ void main() {
         ),
         '2026-12-05': const ShoppingState(consumed: {'تلاجة': 500}),
       };
-      expect(
-        dateKey(weekStartOf(DateTime(2026, 12, 1))),
-        '2026-11-28',
-      );
+      expect(dateKey(weekStartOf(DateTime(2026, 12, 1))), '2026-11-28');
       expect(shoppingSpentInMonth(shopping, DateTime(2026, 12)), 1400);
       expect(shoppingSpentInMonth(shopping, DateTime(2026, 11)), 900);
     });
@@ -139,16 +176,20 @@ void main() {
     });
   });
 
-  testWidgets('shows the two profiles on launch', (tester) async {
+  testWidgets('shows the parent and both children on launch', (tester) async {
     await tester.runAsync(() async {
       final dir = await Directory.systemTemp.createTemp('home_test');
       await Storage.initForTest(dir.path);
     });
-    await tester.pumpWidget(const ProviderScope(child: HomeApp()));
+    await tester.pumpWidget(
+      const ProviderScope(child: HomeApp(showSplash: false)),
+    );
     // Avatars float forever, so pump a fixed time instead of settling.
     await tester.pump(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
     expect(find.text('ليلوله'), findsOneWidget);
+    expect(find.text('مروان'), findsOneWidget);
     expect(find.text('مراميرو'), findsOneWidget);
-    expect(find.byIcon(AppIcons.edit), findsNWidgets(2));
+    expect(find.byIcon(AppIcons.edit), findsNWidgets(3));
   });
 }

@@ -172,14 +172,39 @@ class _NoteCard extends StatelessWidget {
         duration: const Duration(milliseconds: 200),
         opacity: note.done ? 0.5 : 1,
         child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: cardDecorationOf(context),
+          padding: const EdgeInsets.all(15),
+          decoration: BoxDecoration(
+            color: cardColorOf(context),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(
+              color: note.done
+                  ? successColor.withValues(alpha: 0.25)
+                  : hairlineOf(context),
+            ),
+            boxShadow: softShadowOf(context),
+          ),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(
-                note.done ? AppIcons.checkCircle : AppIcons.notes,
-                color: note.done ? successColor : const Color(0xFFFFB800),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 220),
+                width: 28,
+                height: 28,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: note.done
+                      ? successColor
+                      : const Color(0xFFFFB800).withValues(alpha: 0.16),
+                  border: Border.all(
+                    color: note.done ? successColor : const Color(0xFFFFB800),
+                    width: 1.8,
+                  ),
+                ),
+                child: Icon(
+                  note.done ? AppIcons.check : AppIcons.notes,
+                  size: 15,
+                  color: note.done ? Colors.white : const Color(0xFFB57C00),
+                ),
               ),
               const SizedBox(width: 12),
               Expanded(
@@ -191,12 +216,22 @@ class _NoteCard extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 16,
                         height: 1.45,
+                        fontWeight: FontWeight.w600,
                         color: inkOf(context),
-                        decoration: note.done ? TextDecoration.lineThrough : null,
+                        decoration: note.done
+                            ? TextDecoration.lineThrough
+                            : null,
                       ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(when, style: TextStyle(fontSize: 12, color: mutedInkOf(context))),
+                    const SizedBox(height: 5),
+                    Text(
+                      when,
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: mutedInkOf(context),
+                      ),
+                    ),
                   ],
                 ),
               ),

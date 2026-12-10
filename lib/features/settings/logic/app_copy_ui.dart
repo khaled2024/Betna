@@ -615,7 +615,7 @@ extension AppCopyUi on AppCopy {
   String kidsPickVideosReady(int n) =>
       t('$n فيديو جاهز', n == 1 ? '1 video ready' : '$n videos ready');
   String get kidsPickVideosEmpty => t('لسه مفيش فيديوهات', 'No videos yet');
-  String get kidsPickGamesReady => t('العب من غير نت', 'Play offline');
+  String get kidsPickGamesReady => t('من غير نت', 'Offline');
   String get kidsPickGamesOff => pickLang(
     arF: 'الألعاب مقفولة من الماما',
     arM: 'الألعاب مقفولة من ولي الأمر',
@@ -656,6 +656,17 @@ extension AppCopyUi on AppCopy {
       t('دوس على اللي يطلع', 'Tap the one that pops up');
   String moleGameHint(int hits, int need) =>
       t('مسكت $hits من $need', 'Caught $hits of $need');
+  String get oddGameTitle => t('المختلف', 'Odd one');
+  String get oddGameSubtitle =>
+      t('دوس على الشكل المختلف', 'Tap the different picture');
+  String get oddGamePrompt => t('مين المختلف؟', 'Which one is different?');
+  String get moreGameTitle => t('مين أكتر', 'More');
+  String get moreGameSubtitle =>
+      t('دوس على الجهة الأكتر', 'Tap the side with more');
+  String get moreGamePrompt => t('فين الأكتر؟', 'Which side has more?');
+  String get colorGameTitle => t('اللون', 'Color');
+  String get colorGameSubtitle => t('دوس على نفس اللون', 'Tap the same color');
+  String get colorGamePrompt => t('نفس اللون ده', 'Same color');
   String get snakesGameTitle => t('سلم وتعبان', 'Ladders');
   String get snakesGameSubtitle =>
       t('ارمي النرد وارجع للبيت', 'Roll the dice and go home');
@@ -669,14 +680,12 @@ extension AppCopyUi on AppCopy {
   String get tttGameSubtitle => t('العب مع ماما أو بابا', 'Play with a parent');
   String tttGameHint(String kid) =>
       t('$kid ❌، ولي الأمر ⭕', '$kid is ❌, parent is ⭕');
-  String tttKidTurn(bool girl) => girl
-      ? t('دور البنت', "Girl's turn")
-      : t('دور الولد', "Boy's turn");
+  String tttKidTurn(bool girl) =>
+      girl ? t('دور البنت', "Girl's turn") : t('دور الولد', "Boy's turn");
   String get tttParentTurn =>
       pickLang(arF: 'دور الماما', arM: 'دور ولي الأمر', en: 'Parent’s turn');
-  String tttKidWin(bool girl) => girl
-      ? t('البنت كسبت!', 'Girl wins!')
-      : t('الولد كسب!', 'Boy wins!');
+  String tttKidWin(bool girl) =>
+      girl ? t('البنت كسبت!', 'Girl wins!') : t('الولد كسب!', 'Boy wins!');
   String get tttParentWin =>
       pickLang(arF: 'الماما كسبت', arM: 'ولي الأمر كسب', en: 'Parent wins');
   String get tttDraw => t('تعادل!', 'A draw!');
@@ -913,6 +922,31 @@ extension AppCopyUi on AppCopy {
   String sectionBudgetOver(String over) =>
       pickLang(arF: 'زودتي $over', arM: 'زودت $over', en: 'Over by $over');
   String sectionLeftHero(String amount) => t('فاضل $amount', '$amount left');
+  String get budgetWontFinish => t('مش هيكمل', 'Won’t last');
+  String sectionsWontCover(String planned, String budget, String shortBy) =>
+      pickLang(
+        arF: 'المجموع $planned والميزانية $budget، ناقص $shortBy',
+        arM: 'المجموع $planned والميزانية $budget، ناقص $shortBy',
+        en: 'The total is $planned and the budget is $budget, short $shortBy',
+      );
+  String monthWontLast(String over) => pickLang(
+    arF: 'صرف الشهر عدّى الميزانية بـ $over',
+    arM: 'صرف الشهر عدّى الميزانية بـ $over',
+    en: 'This month is over budget by $over',
+  );
+  String get sectionPurchasesTitle => t('المشتريات', 'Purchases');
+  String get purchasesEmptyHint => pickLang(
+    arF: 'اكتبي اللي جيبتيه وبكام',
+    arM: 'اكتب اللي جبته وبكام',
+    en: 'Write what you bought and the price',
+  );
+  String get purchaseNameHint =>
+      pickLang(arF: 'جيبتي إيه؟', arM: 'جبت إيه؟', en: 'What did you get?');
+  String get purchaseAmountHint => t('بكام', 'Price');
+  String get addPurchase => pickLang(arF: 'ضيفي', arM: 'ضيف', en: 'Add');
+  String get previousAmountName => t('مبلغ سابق', 'Earlier amount');
+  String purchaseCount(int n) =>
+      t('$n مشتريات', n == 1 ? '1 purchase' : '$n purchases');
   String get monthBudgetLeftLabel => t('فاضل من الميزانية', 'Left in budget');
   String get currencyShort => t('ج', 'EGP');
   String get shareList =>

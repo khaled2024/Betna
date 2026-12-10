@@ -7,10 +7,12 @@ import '../../../app/theme.dart';
 import '../../../core/api/api_keys.dart';
 import '../../../core/cache/thumb_cache.dart';
 import '../../../core/ui/app_icons.dart';
+import '../../../core/ui/app_toast.dart';
 import '../../../core/ui/cached_image.dart';
 import '../../../core/ui/fancy.dart';
 import '../../../core/ui/motion.dart';
 import '../../../core/youtube/youtube_link.dart';
+import '../../../core/youtube/youtube_playlist.dart';
 import '../../../core/youtube/youtube_search.dart';
 import '../../../core/youtube/youtube_sheet.dart';
 import '../../profiles/logic/profiles_provider.dart';
@@ -19,9 +21,119 @@ import '../../settings/ui/api_settings_screen.dart';
 import '../data/kid_models.dart';
 import '../logic/kids_providers.dart';
 
-List<String> _quickSearches(bool arabic) => arabic
-    ? const ['أغاني أطفال', 'كرتون عربي', 'قصص قبل النوم', 'Baby Shark']
-    : const ['Kids songs', 'Cartoons', 'Bedtime stories', 'Baby Shark'];
+class _SuggestionGroup {
+  const _SuggestionGroup({
+    required this.emoji,
+    required this.titleAr,
+    required this.titleEn,
+    required this.itemsAr,
+    required this.itemsEn,
+  });
+
+  final String emoji;
+  final String titleAr;
+  final String titleEn;
+  final List<String> itemsAr;
+  final List<String> itemsEn;
+}
+
+const _suggestionGroups = <_SuggestionGroup>[
+  _SuggestionGroup(
+    emoji: '🎬',
+    titleAr: 'كرتون وحكايات',
+    titleEn: 'Cartoons & Shows',
+    itemsAr: [
+      'كرتون عربي للأطفال',
+      'ماشا والدب عربي',
+      'بيبا بيج عربي',
+      'بلوي عربي',
+      'توم وجيري',
+      'عالم سمسم',
+    ],
+    itemsEn: [
+      'Kids cartoons',
+      'Bluey episodes',
+      'Peppa Pig',
+      'Masha and the Bear',
+      'Sesame Street',
+      'Tom and Jerry',
+    ],
+  ),
+  _SuggestionGroup(
+    emoji: '🕌',
+    titleAr: 'قرآن وأدعية وقصص أنبياء',
+    titleEn: 'Quran & Islamic Kids',
+    itemsAr: [
+      'قرآن كريم للأطفال معلم',
+      'قصص الأنبياء للأطفال',
+      'أذكار الأطفال بالصوت',
+      'تعليم الوضوء والصلاة للأطفال',
+      'سيرة النبي للأطفال',
+    ],
+    itemsEn: [
+      'Quran for kids',
+      'Prophet stories for kids',
+      'Daily duas for kids',
+      'How to pray for kids',
+      'Islamic nasheed for kids',
+    ],
+  ),
+  _SuggestionGroup(
+    emoji: '🎓',
+    titleAr: 'تعليم وحروف وأرقام',
+    titleEn: 'Learning & Skills',
+    itemsAr: [
+      'تعليم الحروف العربية للأطفال',
+      'تعليم الأرقام والعد',
+      'تعليم الألوان والأشكال',
+      'أصوات الحيوانات للأطفال',
+      'تعليم الإنجليزية للأطفال',
+      'تجارب علمية بسيطة للأطفال',
+    ],
+    itemsEn: [
+      'ABC phonics song',
+      'Counting numbers for kids',
+      'Colors and shapes',
+      'Animal sounds for kids',
+      'Fun science for kids',
+      'Arabic alphabet for kids',
+    ],
+  ),
+  _SuggestionGroup(
+    emoji: '🎵',
+    titleAr: 'أناشيد وأغاني وحدوتة النوم',
+    titleEn: 'Songs & Bedtime',
+    itemsAr: [
+      'أناشيد أطفال بدون إيقاع',
+      'أغاني أطفال تعليمية',
+      'قصص قبل النوم للأطفال',
+      'Baby Shark',
+      'Cocomelon',
+    ],
+    itemsEn: [
+      'Kids songs',
+      'Bedtime stories',
+      'Lullabies for kids',
+      'Baby Shark',
+      'Cocomelon',
+    ],
+  ),
+  _SuggestionGroup(
+    emoji: '🎨',
+    titleAr: 'رسم وأشغال يدوية',
+    titleEn: 'Drawing & Crafts',
+    itemsAr: [
+      'تعليم الرسم للأطفال خطوة بخطوة',
+      'أشغال يدوية سهلة للأطفال',
+      'تشكيل بالصلصال للأطفال',
+    ],
+    itemsEn: [
+      'Easy drawing for kids',
+      'Simple paper crafts for kids',
+      'Playdough ideas for kids',
+    ],
+  ),
+];
 
 class VideoSearchScreen extends ConsumerStatefulWidget {
   const VideoSearchScreen({super.key});
@@ -40,6 +152,8 @@ class _VideoSearchScreenState extends ConsumerState<VideoSearchScreen> {
   Object? _error;
   final _addedNow = <String>{};
   int _searchId = 0;
+  VideoCategory? _selectedCategory;
+  var _loadingPlaylist = false;
 
   @override
   void dispose() {
@@ -50,10 +164,12 @@ class _VideoSearchScreenState extends ConsumerState<VideoSearchScreen> {
 
   ParsedYoutubeLink? get _link => parseYoutubeLink(_query.text);
 
+  String? get _playlistId => parseYoutubePlaylistId(_query.text);
+
   Future<void> _search([String? text]) async {
     if (text != null) _query.text = text;
     final q = _query.text.trim();
-    if (q.isEmpty || _link != null) return;
+    if (q.isEmpty || _link != null || _playlistId != null) return;
     _focus.unfocus();
     final id = ++_searchId;
     setState(() {
@@ -121,15 +237,75 @@ class _VideoSearchScreenState extends ConsumerState<VideoSearchScreen> {
       return;
     }
     HapticFeedback.mediumImpact();
+    final cat = _selectedCategory ??
+        VideoCategoryInfo.guess('$title ${_query.text}');
     await notifier.add(
       KidVideo(
         id: DateTime.now().microsecondsSinceEpoch.toString(),
         youtubeId: youtubeId,
         title: title,
         isShort: isShort,
+        category: cat,
       ),
     );
     setState(() => _addedNow.add(youtubeId));
+  }
+
+  Future<void> _importPlaylist(String playlistId) async {
+    if (_loadingPlaylist) return;
+    _focus.unfocus();
+    setState(() => _loadingPlaylist = true);
+    try {
+      final data = await fetchYoutubePlaylist(playlistId);
+      if (!mounted) return;
+      setState(() => _loadingPlaylist = false);
+      if (data.videos.isEmpty) {
+        final copy = ref.read(appCopyProvider);
+        showAppToast(
+          context,
+          copy.t('القائمة فاضية أو مش متاحة', 'Playlist is empty or unavailable'),
+          icon: AppIcons.warning,
+        );
+        return;
+      }
+      final addedCount = await showModalBottomSheet<int>(
+        context: context,
+        isScrollControlled: true,
+        useSafeArea: true,
+        backgroundColor: Colors.transparent,
+        builder: (_) => _PlaylistImportSheet(
+          playlist: data,
+          initialCategory:
+              _selectedCategory ?? VideoCategoryInfo.guess(data.title),
+        ),
+      );
+      if (addedCount != null && addedCount > 0 && mounted) {
+        final copy = ref.read(appCopyProvider);
+        setState(() {
+          for (var i = 0; i < addedCount; i++) {
+            _addedNow.add('pl_${playlistId}_$i');
+          }
+          _query.clear();
+        });
+        showAppToast(
+          context,
+          copy.t('اتضاف $addedCount فيديو من القائمة 🎬',
+              'Added $addedCount videos from playlist 🎬'),
+          icon: AppIcons.checkCircle,
+          celebrate: true,
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _loadingPlaylist = false);
+      final copy = ref.read(appCopyProvider);
+      showAppToast(
+        context,
+        copy.t('مقدرناش نفتح القائمة، اتأكد إنها عامة (Public)',
+            'Could not load playlist — make sure it is Public'),
+        icon: AppIcons.warning,
+      );
+    }
   }
 
   Future<void> _addFromLink(ParsedYoutubeLink link) async {
@@ -149,7 +325,7 @@ class _VideoSearchScreenState extends ConsumerState<VideoSearchScreen> {
     final data = await Clipboard.getData(Clipboard.kTextPlain);
     if (data?.text == null) return;
     setState(() => _query.text = data!.text!.trim());
-    if (_link == null) _search();
+    if (_link == null && _playlistId == null) _search();
   }
 
   @override
@@ -159,6 +335,7 @@ class _VideoSearchScreenState extends ConsumerState<VideoSearchScreen> {
     final kidAccent = ref.watch(kidAccentProvider);
     final copy = ref.watch(appCopyProvider);
     final link = _link;
+    final playlistId = _playlistId;
     final doneLabel = copy.g(
       'تمام، ضفتي ${_addedNow.length}',
       'تمام، ضفت ${_addedNow.length}',
@@ -181,6 +358,10 @@ class _VideoSearchScreenState extends ConsumerState<VideoSearchScreen> {
             SliverToBoxAdapter(
               child: _header(context, hasKey, kidAccent, copy),
             ),
+            if (playlistId != null)
+              SliverToBoxAdapter(
+                child: _playlistCard(playlistId, kidAccent, copy),
+              ),
             if (link != null)
               SliverToBoxAdapter(
                 child: _linkCard(
@@ -190,6 +371,8 @@ class _VideoSearchScreenState extends ConsumerState<VideoSearchScreen> {
                   copy,
                 ),
               )
+            else if (playlistId != null)
+              const SliverToBoxAdapter(child: SizedBox.shrink())
             else if (_error != null)
               SliverToBoxAdapter(
                 child: ApiErrorView(error: _error!, onRetry: _search),
@@ -300,9 +483,9 @@ class _VideoSearchScreenState extends ConsumerState<VideoSearchScreen> {
                   onSubmitted: (_) => _search(),
                   onChanged: (_) => setState(() {}),
                   placeholder: copy.g(
-                    'اكتبي اسم كرتون أو أغنية، أو الزقي لينك',
-                    'اكتب اسم كرتون أو أغنية، أو الزق لينك',
-                    'Type a cartoon or song, or paste a link',
+                    'اكتبي اسم كرتون، أو الزقي لينك فيديو أو Playlist',
+                    'اكتب اسم كرتون، أو الزق لينك فيديو أو Playlist',
+                    'Search cartoons, or paste a video or playlist link',
                   ),
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
@@ -372,10 +555,108 @@ class _VideoSearchScreenState extends ConsumerState<VideoSearchScreen> {
                   ],
                 ),
               ),
+              const SizedBox(height: 10),
+              // Category picker for newly added videos (default: auto-detect)
+              SizedBox(
+                height: 36,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
+                  children: [
+                    _CategoryChip(
+                      label: copy.t('✨ تصنيف تلقائي', '✨ Auto'),
+                      selected: _selectedCategory == null,
+                      color: accent,
+                      onTap: () => setState(() => _selectedCategory = null),
+                    ),
+                    for (final cat in VideoCategory.values) ...[
+                      const SizedBox(width: 6),
+                      _CategoryChip(
+                        label: '${cat.emoji} ${cat.label(arabic: copy.isArabic)}',
+                        selected: _selectedCategory == cat,
+                        color: cat.color,
+                        onTap: () => setState(() => _selectedCategory = cat),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
             ],
           ),
         ),
       ],
+    );
+  }
+
+  Widget _playlistCard(String playlistId, Color accent, AppCopy copy) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: cardColorOf(context),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: accent.withValues(alpha: 0.35), width: 1.5),
+          boxShadow: softShadowOf(context),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 50,
+              height: 50,
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              alignment: Alignment.center,
+              child: const Text('📋', style: TextStyle(fontSize: 26)),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    copy.t('قائمة تشغيل يوتيوب (Playlist)', 'YouTube Playlist'),
+                    style: TextStyle(
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.w900,
+                      color: inkOf(context),
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    copy.t(
+                      'استورد الفيديوهات واختار اللي يعجبك منها بضغطة',
+                      'Fetch videos and pick which ones to add',
+                    ),
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      color: mutedInkOf(context),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: accent),
+              onPressed:
+                  _loadingPlaylist ? null : () => _importPlaylist(playlistId),
+              child: _loadingPlaylist
+                  ? const SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  : Text(copy.t('استيراد', 'Import')),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -407,29 +688,36 @@ class _VideoSearchScreenState extends ConsumerState<VideoSearchScreen> {
             style: TextStyle(color: mutedInkOf(context)),
           ),
           const SizedBox(height: 22),
-          Text(
-            copy.t('أفكار سريعة', 'Quick ideas'),
-            style: TextStyle(
-              fontWeight: FontWeight.w700,
-              color: mutedInkOf(context),
+          for (final group in _suggestionGroups) ...[
+            Row(
+              children: [
+                Text(group.emoji, style: const TextStyle(fontSize: 16)),
+                const SizedBox(width: 6),
+                Text(
+                  copy.t(group.titleAr, group.titleEn),
+                  style: TextStyle(
+                    fontSize: 14.5,
+                    fontWeight: FontWeight.w800,
+                    color: inkOf(context),
+                  ),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final q in _quickSearches(copy.isArabic))
-                Padding(
-                  padding: const EdgeInsetsDirectional.only(end: 8, bottom: 8),
-                  child: PillChip(
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final q in copy.isArabic ? group.itemsAr : group.itemsEn)
+                  PillChip(
                     label: q,
                     color: accent,
                     onTap: () => _search(q),
                   ),
-                ),
-            ],
-          ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
         ],
       ),
     );
@@ -610,6 +898,338 @@ class _ResultCard extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CategoryChip extends StatelessWidget {
+  const _CategoryChip({
+    required this.label,
+    required this.selected,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected ? color : cardColorOf(context),
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(
+            color: selected ? color : hairlineOf(context),
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+            color: selected ? Colors.white : inkOf(context),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PlaylistImportSheet extends ConsumerStatefulWidget {
+  const _PlaylistImportSheet({
+    required this.playlist,
+    required this.initialCategory,
+  });
+
+  final YoutubePlaylistData playlist;
+  final VideoCategory initialCategory;
+
+  @override
+  ConsumerState<_PlaylistImportSheet> createState() =>
+      _PlaylistImportSheetState();
+}
+
+class _PlaylistImportSheetState extends ConsumerState<_PlaylistImportSheet> {
+  late VideoCategory _category = widget.initialCategory;
+  late final Set<String> _already;
+  late final Set<String> _picked;
+
+  @override
+  void initState() {
+    super.initState();
+    _already = {
+      for (final v in ref.read(kidVideosProvider)) v.youtubeId,
+    };
+    _picked = {
+      for (final v in widget.playlist.videos)
+        if (!_already.contains(v.youtubeId)) v.youtubeId,
+    };
+  }
+
+  void _toggleAll() {
+    HapticFeedback.selectionClick();
+    final selectable = [
+      for (final v in widget.playlist.videos)
+        if (!_already.contains(v.youtubeId)) v.youtubeId,
+    ];
+    setState(() {
+      if (_picked.length == selectable.length) {
+        _picked.clear();
+      } else {
+        _picked
+          ..clear()
+          ..addAll(selectable);
+      }
+    });
+  }
+
+  Future<void> _confirm() async {
+    if (_picked.isEmpty) return;
+    HapticFeedback.mediumImpact();
+    var seq = DateTime.now().microsecondsSinceEpoch;
+    final toAdd = [
+      for (final v in widget.playlist.videos)
+        if (_picked.contains(v.youtubeId))
+          KidVideo(
+            id: '${seq++}',
+            youtubeId: v.youtubeId,
+            title: v.title,
+            isShort: v.isLikelyShort,
+            category: _category,
+          ),
+    ];
+    final count = await ref.read(kidVideosProvider.notifier).addMany(toAdd);
+    if (mounted) Navigator.pop(context, count);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final copy = ref.watch(appCopyProvider);
+    final accent = ref.watch(kidAccentProvider);
+    final videos = widget.playlist.videos;
+    final selectableCount =
+        videos.where((v) => !_already.contains(v.youtubeId)).length;
+    final allPicked = selectableCount > 0 && _picked.length == selectableCount;
+
+    return Container(
+      height: MediaQuery.sizeOf(context).height * 0.82,
+      decoration: BoxDecoration(
+        color: pageBgOf(context),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const SizedBox(height: 10),
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: hairlineOf(context),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        widget.playlist.title,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.w900,
+                          color: inkOf(context),
+                        ),
+                      ),
+                      Text(
+                        copy.t(
+                          '${videos.length} فيديو في القائمة',
+                          '${videos.length} videos in playlist',
+                        ),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: mutedInkOf(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                TextButton(
+                  onPressed: selectableCount == 0 ? null : _toggleAll,
+                  child: Text(
+                    allPicked
+                        ? copy.t('إلغاء الكل', 'Deselect all')
+                        : copy.t('تحديد الكل', 'Select all'),
+                    style: TextStyle(
+                      color: accent,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: 36,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                for (final cat in VideoCategory.values) ...[
+                  _CategoryChip(
+                    label: '${cat.emoji} ${cat.label(arabic: copy.isArabic)}',
+                    selected: _category == cat,
+                    color: cat.color,
+                    onTap: () => setState(() => _category = cat),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 10),
+          Expanded(
+            child: ListView.separated(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+              itemCount: videos.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 8),
+              itemBuilder: (context, i) {
+                final v = videos[i];
+                final isAdded = _already.contains(v.youtubeId);
+                final selected = _picked.contains(v.youtubeId);
+                return Pressable(
+                  onTap: isAdded
+                      ? null
+                      : () {
+                          HapticFeedback.selectionClick();
+                          setState(() {
+                            if (selected) {
+                              _picked.remove(v.youtubeId);
+                            } else {
+                              _picked.add(v.youtubeId);
+                            }
+                          });
+                        },
+                  child: Container(
+                    padding: const EdgeInsets.all(8),
+                    decoration: BoxDecoration(
+                      color: cardColorOf(context),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                        color: selected
+                            ? accent
+                            : hairlineOf(context),
+                        width: selected ? 1.5 : 1,
+                      ),
+                    ),
+                    child: Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(10),
+                          child: SizedBox(
+                            width: 78,
+                            height: 48,
+                            child: CachedImage(
+                              v.thumbnailUrl,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                v.title,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: inkOf(context),
+                                ),
+                              ),
+                              if (isAdded)
+                                Text(
+                                  copy.t('مضاف بالفعل ✓', 'Already added ✓'),
+                                  style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: successColor,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Icon(
+                          isAdded || selected
+                              ? Icons.check_circle_rounded
+                              : Icons.radio_button_unchecked_rounded,
+                          color: isAdded
+                              ? successColor
+                              : selected
+                              ? accent
+                              : mutedInkOf(context),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              16,
+              8,
+              16,
+              MediaQuery.paddingOf(context).bottom + 14,
+            ),
+            child: FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: accent,
+                minimumSize: const Size.fromHeight(50),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+              onPressed: _picked.isEmpty ? null : _confirm,
+              child: Text(
+                copy.t(
+                  'إضافة ${_picked.length} فيديو',
+                  'Add ${_picked.length} videos',
+                ),
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -7,6 +7,8 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/ui/app_icons.dart';
+import '../../../core/ui/app_toast.dart';
+import '../../../core/ui/ios_dialogs.dart';
 import '../../../core/ui/motion.dart';
 import '../../settings/logic/app_language_provider.dart';
 import '../data/profile.dart';
@@ -17,27 +19,69 @@ import 'kid_style_controls.dart';
 enum _Tab { presets, emoji, photo }
 
 /// Edits a profile's name and avatar with a live preview; nothing is saved until "حفظ".
-Future<void> showAvatarPicker(BuildContext context, ProfileId id, Color color) {
+Future<void> showAvatarPicker(
+  BuildContext context,
+  ProfileId id,
+  Color color, {
+  int? childSlot,
+}) {
   return showModalBottomSheet(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (_) => _ProfileEditorSheet(id: id, color: color),
+    builder: (_) =>
+        _ProfileEditorSheet(id: id, color: color, childSlot: childSlot),
+  );
+}
+
+/// Opens the profile editor in "add new child" mode for Mom.
+Future<void> showAddChildSheet(BuildContext context) {
+  return showModalBottomSheet(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => const _ProfileEditorSheet(
+      id: ProfileId.kid,
+      color: kidColor,
+      isNewChild: true,
+    ),
   );
 }
 
 class _ProfileEditorSheet extends ConsumerStatefulWidget {
-  const _ProfileEditorSheet({required this.id, required this.color});
+  const _ProfileEditorSheet({
+    required this.id,
+    required this.color,
+    this.childSlot,
+    this.isNewChild = false,
+  });
 
   final ProfileId id;
   final Color color;
+  final int? childSlot;
+  final bool isNewChild;
 
   @override
-  ConsumerState<_ProfileEditorSheet> createState() => _ProfileEditorSheetState();
+  ConsumerState<_ProfileEditorSheet> createState() =>
+      _ProfileEditorSheetState();
 }
 
 class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
-  late Profile _draft = ref.read(profilesProvider)[widget.id]!;
+  late final int? _slot = (widget.id == ProfileId.kid && !widget.isNewChild)
+      ? (widget.childSlot ??
+            ref.read(profilesProvider.notifier).activeChildIndex)
+      : null;
+  late Profile _draft = widget.isNewChild
+      ? Profile(
+          id: ProfileId.kid,
+          name: '',
+          emoji: '🧸',
+          preset: kidAvatarPresets.first,
+          kidGender: KidGender.boy,
+        )
+      : (_slot == null
+            ? ref.read(profilesProvider)[widget.id]!
+            : ref.read(profilesProvider.notifier).childAt(_slot));
   late final _name = TextEditingController(text: _draft.name);
   String? _pickedPhoto;
   late _Tab _tab = _draft.imagePath != null
@@ -64,11 +108,21 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
   void _chooseEmoji(String emoji) {
     HapticFeedback.selectionClick();
     _pickedPhoto = null;
-    setState(() => _draft = _draft.copyWith(emoji: emoji, clearImage: true, clearPreset: true));
+    setState(
+      () => _draft = _draft.copyWith(
+        emoji: emoji,
+        clearImage: true,
+        clearPreset: true,
+      ),
+    );
   }
 
   Future<void> _pick(ImageSource source) async {
-    final file = await ImagePicker().pickImage(source: source, maxWidth: 600, imageQuality: 85);
+    final file = await ImagePicker().pickImage(
+      source: source,
+      maxWidth: 600,
+      imageQuality: 85,
+    );
     if (file == null) return;
     setState(() {
       _pickedPhoto = file.path;
@@ -88,26 +142,79 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
 
   Future<void> _save() async {
     final notifier = ref.read(profilesProvider.notifier);
-    final name = _name.text.trim().isEmpty ? _draft.name : _name.text.trim();
+    final copy = ref.read(appCopyProvider);
+    final fallbackName = widget.isNewChild
+        ? copy.t('طفل جديد', 'New child')
+        : _draft.name;
+    final name = _name.text.trim().isEmpty ? fallbackName : _name.text.trim();
+
+    if (widget.isNewChild) {
+      final newSlot = await notifier.addChild(
+        _draft.copyWith(name: name, clearImage: true),
+      );
+      if (_pickedPhoto != null) {
+        await notifier.setImage(ProfileId.kid, _pickedPhoto!, childSlot: newSlot);
+      }
+      HapticFeedback.mediumImpact();
+      if (!mounted) return;
+      Navigator.pop(context);
+      showAppToast(
+        context,
+        copy.t('تمت إضافة $name بنجاح 🎉', '$name was added 🎉'),
+        icon: AppIcons.sparkle,
+        celebrate: true,
+      );
+      return;
+    }
 
     if (_pickedPhoto != null) {
-      await notifier.setImage(widget.id, _pickedPhoto!);
-      final after = ref.read(profilesProvider)[widget.id]!;
+      await notifier.setImage(widget.id, _pickedPhoto!, childSlot: _slot);
+      final after = _slot == null
+          ? ref.read(profilesProvider)[widget.id]!
+          : ref.read(profilesProvider.notifier).childAt(_slot);
       await notifier.update(
-        after.copyWith(name: name, kidGender: _draft.kidGender, accentArgb: _draft.accentArgb),
+        after.copyWith(
+          name: name,
+          kidGender: _draft.kidGender,
+          accentArgb: _draft.accentArgb,
+        ),
+        childSlot: _slot,
       );
     } else {
-      await notifier.update(_draft.copyWith(name: name, clearImage: _draft.imagePath == null));
+      await notifier.update(
+        _draft.copyWith(name: name, clearImage: _draft.imagePath == null),
+        childSlot: _slot,
+      );
     }
 
     HapticFeedback.lightImpact();
     if (mounted) Navigator.pop(context);
   }
 
-  List<String> get _nameSuggestions {
-    if (!_isKid) return momNameSuggestions;
-    return _draft.kidGender.isGirl ? girlNameSuggestions : boyNameSuggestions;
+  Future<void> _removeChild() async {
+    if (_slot == null) return;
+    final copy = ref.read(appCopyProvider);
+    final ok = await showIosConfirm(
+      context,
+      title: copy.t('حذف ${_draft.name}؟', 'Remove ${_draft.name}?'),
+      message: copy.t(
+        'هيتشال البروفايل من قائمة الأطفال.',
+        'This child profile will be removed from the list.',
+      ),
+      cancel: copy.t('إلغاء', 'Cancel'),
+      confirm: copy.t('حذف', 'Remove'),
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    await ref.read(profilesProvider.notifier).removeChild(_slot);
+    if (mounted) Navigator.pop(context);
   }
+
+  List<String> get _nameSuggestions => suggestNamesFromInput(
+    _name.text,
+    isKid: _isKid,
+    gender: _draft.kidGender,
+  );
 
   List<String> get _emojiSuggestions {
     if (!_isKid) return momEmojiSuggestions;
@@ -116,15 +223,21 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final preview = _draft.copyWith(name: _name.text.trim().isEmpty ? _draft.name : _name.text.trim());
+    final preview = _draft.copyWith(
+      name: _name.text.trim().isEmpty ? _draft.name : _name.text.trim(),
+    );
     final color = _color;
     final copy = ref.watch(appCopyProvider);
     final arabic = copy.isArabic;
 
     return ConstrainedBox(
-      constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.88),
+      constraints: BoxConstraints(
+        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
+      ),
       child: Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.viewInsetsOf(context).bottom,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -134,7 +247,13 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    Center(child: AvatarView(profile: preview, size: 120, color: color)),
+                    Center(
+                      child: AvatarView(
+                        profile: preview,
+                        size: 120,
+                        color: color,
+                      ),
+                    ),
                     const SizedBox(height: 10),
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 200),
@@ -142,7 +261,11 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
                         preview.name,
                         key: ValueKey(preview.name),
                         textAlign: TextAlign.center,
-                        style: TextStyle(fontSize: 24, fontWeight: FontWeight.w800, color: color),
+                        style: TextStyle(
+                          fontSize: 24,
+                          fontWeight: FontWeight.w800,
+                          color: color,
+                        ),
                       ),
                     ),
                     if (_isKid) ...[
@@ -164,9 +287,15 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
                       controller: _name,
                       placeholder: copy.t('اكتب الاسم', 'Type a name'),
                       maxLength: 20,
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 13,
+                      ),
                       style: TextStyle(fontFamily: appFont, fontSize: 17),
-                      decoration: BoxDecoration(color: cardColorOf(context), borderRadius: BorderRadius.circular(12)),
+                      decoration: BoxDecoration(
+                        color: cardColorOf(context),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       suffix: Padding(
                         padding: const EdgeInsetsDirectional.only(end: 12),
                         child: Icon(AppIcons.edit, size: 18, color: color),
@@ -196,7 +325,9 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
                         groupValue: _tab,
                         onValueChanged: (t) => setState(() => _tab = t ?? _tab),
                         children: {
-                          _Tab.presets: _SegmentLabel(copy.t('مقترحة', 'Presets')),
+                          _Tab.presets: _SegmentLabel(
+                            copy.t('مقترحة', 'Presets'),
+                          ),
                           _Tab.emoji: _SegmentLabel(copy.t('إيموجي', 'Emoji')),
                           _Tab.photo: _SegmentLabel(copy.t('صورة', 'Photo')),
                         },
@@ -205,7 +336,10 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
                     const SizedBox(height: 14),
                     AnimatedSwitcher(
                       duration: const Duration(milliseconds: 250),
-                      child: KeyedSubtree(key: ValueKey(_tab), child: _tabContent(color, copy)),
+                      child: KeyedSubtree(
+                        key: ValueKey(_tab),
+                        child: _tabContent(color, copy),
+                      ),
                     ),
                   ],
                 ),
@@ -223,11 +357,27 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
                       minimumSize: const Size.fromHeight(52),
                     ),
                     onPressed: _save,
-                    child: Text(copy.save),
+                    child: Text(
+                      widget.isNewChild
+                          ? copy.t('إضافة الطفل ✨', 'Add child ✨')
+                          : copy.save,
+                    ),
                   ),
                 ),
               ),
             ),
+            if (_isKid &&
+                !widget.isNewChild &&
+                ref.watch(kidProfilesProvider).length > 1)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: TextButton.icon(
+                  onPressed: _removeChild,
+                  style: TextButton.styleFrom(foregroundColor: dangerColor),
+                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                  label: Text(copy.t('حذف الطفل', 'Remove child')),
+                ),
+              ),
           ],
         ),
       ),
@@ -252,7 +402,9 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
                   selected: _draft.imagePath == null && _draft.preset == asset,
                   color: color,
                   onTap: () => _choosePreset(asset),
-                  child: ClipOval(child: SvgPicture.asset(asset, fit: BoxFit.cover)),
+                  child: ClipOval(
+                    child: SvgPicture.asset(asset, fit: BoxFit.cover),
+                  ),
                 ),
               ),
           ],
@@ -267,7 +419,10 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
           children: [
             for (final e in _emojiSuggestions)
               _Choice(
-                selected: _draft.imagePath == null && _draft.preset == null && _draft.emoji == e,
+                selected:
+                    _draft.imagePath == null &&
+                    _draft.preset == null &&
+                    _draft.emoji == e,
                 color: color,
                 onTap: () => _chooseEmoji(e),
                 child: Center(child: EmojiIcon(e, size: 36)),
@@ -310,7 +465,11 @@ class _SectionLabel extends StatelessWidget {
     padding: const EdgeInsetsDirectional.only(start: 4, bottom: 8),
     child: Text(
       text,
-      style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: mutedInkOf(context)),
+      style: TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w700,
+        color: mutedInkOf(context),
+      ),
     ),
   );
 }
@@ -325,13 +484,22 @@ class _SegmentLabel extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 8),
     child: Text(
       text,
-      style: const TextStyle(fontFamily: appFont, fontWeight: FontWeight.w700, fontSize: 15),
+      style: const TextStyle(
+        fontFamily: appFont,
+        fontWeight: FontWeight.w700,
+        fontSize: 15,
+      ),
     ),
   );
 }
 
 class _Choice extends StatelessWidget {
-  const _Choice({required this.selected, required this.color, required this.onTap, required this.child});
+  const _Choice({
+    required this.selected,
+    required this.color,
+    required this.onTap,
+    required this.child,
+  });
 
   final bool selected;
   final Color color;
@@ -351,8 +519,13 @@ class _Choice extends StatelessWidget {
             padding: EdgeInsets.all(selected ? 3 : 0),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: selected ? color.withValues(alpha: 0.2) : cardColorOf(context),
-              border: Border.all(color: selected ? color : Colors.transparent, width: 2.5),
+              color: selected
+                  ? color.withValues(alpha: 0.2)
+                  : cardColorOf(context),
+              border: Border.all(
+                color: selected ? color : Colors.transparent,
+                width: 2.5,
+              ),
             ),
             child: SizedBox.expand(child: child),
           ),
@@ -370,7 +543,11 @@ class _Choice extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(color: Colors.white, width: 2),
                 ),
-                child: const Icon(AppIcons.check, size: 12, color: Colors.white),
+                child: const Icon(
+                  AppIcons.check,
+                  size: 12,
+                  color: Colors.white,
+                ),
               ),
             ),
           ),
@@ -381,7 +558,12 @@ class _Choice extends StatelessWidget {
 }
 
 class _PhotoButton extends StatelessWidget {
-  const _PhotoButton({required this.icon, required this.label, required this.color, required this.onTap});
+  const _PhotoButton({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onTap,
+  });
 
   final IconData icon;
   final String label;
@@ -394,13 +576,19 @@ class _PhotoButton extends StatelessWidget {
       onTap: onTap,
       child: Container(
         height: 110,
-        decoration: BoxDecoration(color: cardColorOf(context), borderRadius: BorderRadius.circular(18)),
+        decoration: BoxDecoration(
+          color: cardColorOf(context),
+          borderRadius: BorderRadius.circular(18),
+        ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
               padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(color: color.withValues(alpha: 0.14), shape: BoxShape.circle),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.14),
+                shape: BoxShape.circle,
+              ),
               child: Icon(icon, color: color, size: 28),
             ),
             const SizedBox(height: 10),

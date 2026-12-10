@@ -16,6 +16,7 @@ import '../../../core/ui/ios_dialogs.dart';
 import '../../../core/ui/motion.dart';
 import '../../profiles/data/profile.dart';
 import '../../profiles/logic/profiles_provider.dart';
+import '../../profiles/ui/avatar_view.dart';
 import '../../settings/logic/app_language_provider.dart';
 import '../../settings/ui/api_settings_screen.dart';
 import '../logic/health_provider.dart';
@@ -59,29 +60,163 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
     final kid = ref.watch(profilesProvider)[ProfileId.kid]!;
     final copy = ref.watch(appCopyProvider);
     final birth = data.birthDate;
+    final now = DateTime.now();
+    final dueToday = data.dosesDueOn(now).length;
+    final dosesLeft = data.dosesLeftToday();
+    final takenToday = (dueToday - dosesLeft).clamp(0, dueToday);
+    final nextAppt = data.nextAppointment;
+    final dark = isDarkOf(context);
 
     return Scaffold(
+      backgroundColor: pageBgOf(context),
       body: CustomScrollView(
-        physics: const BouncingScrollPhysics(parent: AlwaysScrollableScrollPhysics()),
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
         slivers: [
+          // Care Dashboard Hero Header
           SliverToBoxAdapter(
-            child: ScreenHeader(
-              title: copy.healthTitle(kid.name),
-              emoji: '🩺',
-              pastel: Pastel.sky,
-              subtitle: birth == null
-                  ? copy.pickBirthDate
-                  : copy.ageWithPronoun(girl: kid.kidGender.isGirl, age: ageLabel(birth)),
-              trailing: CircleIconButton(
-                label: copy.birthDate,
-                icon: AppIcons.cake,
-                color: kid.accent,
-                onTap: _pickBirthDate,
+            child: Container(
+              padding: EdgeInsets.fromLTRB(
+                18,
+                MediaQuery.paddingOf(context).top + 14,
+                18,
+                20,
+              ),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: dark
+                      ? const [Color(0xFF162729), Color(0xFF141A24)]
+                      : const [Color(0xFFE3F7F4), Color(0xFFF3FAFF)],
+                ),
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(32),
+                ),
+                border: Border(
+                  bottom: BorderSide(
+                    color: const Color(0xFF1FA67A).withValues(alpha: 0.16),
+                  ),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(
+                    children: [
+                      if (Navigator.canPop(context)) ...[
+                        CircleIconButton(
+                          icon: AppIcons.back,
+                          label: copy.back,
+                          onTap: () => Navigator.maybePop(context),
+                        ),
+                        const SizedBox(width: 10),
+                      ],
+                      AvatarView(profile: kid, size: 52, color: kid.accent),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              copy.healthTitle(kid.name),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w900,
+                                color: inkOf(context),
+                              ),
+                            ),
+                            GestureDetector(
+                              onTap: _pickBirthDate,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    AppIcons.cake,
+                                    size: 14,
+                                    color: kid.accent,
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      birth == null
+                                          ? copy.pickBirthDate
+                                          : copy.ageWithPronoun(
+                                              girl: kid.kidGender.isGirl,
+                                              age: ageLabel(birth),
+                                            ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w700,
+                                        color: mutedInkOf(context),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      CircleIconButton(
+                        label: copy.birthDate,
+                        icon: AppIcons.cake,
+                        color: kid.accent,
+                        onTap: _pickBirthDate,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16),
+                  // Care KPI Strip
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _CareMetricTile(
+                          emoji: '💊',
+                          value: dueToday == 0
+                              ? copy.t('تمام', 'Clear')
+                              : '$takenToday/$dueToday',
+                          label: copy.t('جرعات اليوم', 'Today’s doses'),
+                          accent: const Color(0xFF1FA67A),
+                          onTap: () => setState(() => _tab = _Tab.medicine),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _CareMetricTile(
+                          emoji: '💉',
+                          value:
+                              '${data.vaccinesDone.length}/${vaccineSchedule.length}',
+                          label: copy.t('التطعيمات', 'Vaccines'),
+                          accent: const Color(0xFF2F80ED),
+                          onTap: () => setState(() => _tab = _Tab.vaccines),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: _CareMetricTile(
+                          emoji: '🩺',
+                          value: nextAppt == null
+                              ? '—'
+                              : shortDate(nextAppt.at),
+                          label: copy.t('الموعد الجاي', 'Next visit'),
+                          accent: const Color(0xFFE45C8A),
+                          onTap: () => setState(() => _tab = _Tab.doctor),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ),
             ),
           ),
           SliverPadding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
             sliver: SliverToBoxAdapter(
               child: _Tabs(
                 selected: _tab,
@@ -99,7 +234,11 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
             _Tab.growth => _growthSlivers(data, copy),
             _Tab.doctor => _doctorSlivers(data, copy),
           },
-          SliverToBoxAdapter(child: SizedBox(height: 40 + MediaQuery.paddingOf(context).bottom)),
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 112 + MediaQuery.paddingOf(context).bottom,
+            ),
+          ),
         ],
       ),
     );
@@ -234,15 +373,80 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
                   ],
                 ),
               ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 16),
+            // Prominent AI Prescription Scanner Card
+            Pressable(
+              onTap: _scanPrescription,
+              child: Container(
+                padding: const EdgeInsets.all(15),
+                decoration: BoxDecoration(
+                  gradient: const LinearGradient(
+                    begin: AlignmentDirectional.topStart,
+                    end: AlignmentDirectional.bottomEnd,
+                    colors: [Color(0xFF1FA67A), Color(0xFF2EC4B6)],
+                  ),
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF1FA67A).withValues(alpha: 0.28),
+                      blurRadius: 18,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        AppIcons.scan,
+                        color: Colors.white,
+                        size: 24,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            copy.scanPrescription,
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          Text(
+                            copy.scanPrescriptionHint,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.88),
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const Icon(
+                      Icons.chevron_right_rounded,
+                      color: Colors.white,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 18),
             Row(
               children: [
                 Expanded(child: _SectionLabel(copy.medicines)),
-                CupertinoButton(
-                  padding: EdgeInsets.zero,
-                  onPressed: _scanPrescription,
-                  child: const Icon(AppIcons.scan, color: _healthColor, size: 26),
-                ),
                 CupertinoButton(
                   padding: EdgeInsets.zero,
                   onPressed: () => _addMedicine(),
@@ -549,3 +753,74 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
 }
 
 // Shared helpers
+
+class _CareMetricTile extends StatelessWidget {
+  const _CareMetricTile({
+    required this.emoji,
+    required this.value,
+    required this.label,
+    required this.accent,
+    required this.onTap,
+  });
+
+  final String emoji;
+  final String value;
+  final String label;
+  final Color accent;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
+    return Pressable(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        onTap();
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 8),
+        decoration: BoxDecoration(
+          color: cardColorOf(context).withValues(alpha: dark ? 0.85 : 0.94),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: accent.withValues(alpha: dark ? 0.28 : 0.18),
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: accent.withValues(alpha: dark ? 0.14 : 0.08),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Column(
+          children: [
+            EmojiIcon(emoji, size: 22),
+            const SizedBox(height: 5),
+            Text(
+              value,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w900,
+                color: accent,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: mutedInkOf(context),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

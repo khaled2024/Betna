@@ -125,6 +125,19 @@ String? _prophetColoringAsset(String id) {
   return 'assets/islamic_stories/magazines/$id/coloring.png';
 }
 
+
+/// Public wrapper: blank coloring sheet asset for a story, if any.
+String? storyColoringAsset(String id) => _prophetColoringAsset(id);
+
+/// Public wrapper: per-story coloring caption, if any.
+String? storyColoringCaption(String id) => _prophetColoringCaption[id];
+
+/// Pre-colored reference asset for a story, if any.
+String? storyColoredAsset(String id) {
+  if (_prophetColoringAsset(id) == null && id != 'islamic_adam') return null;
+  return 'assets/islamic_stories/magazines/$id/colored.png';
+}
+
 /// One story page: written text first, then Egyptian voice and magazine.
 class IslamicStoryScreen extends ConsumerStatefulWidget {
   const IslamicStoryScreen({super.key, required this.story});
@@ -222,243 +235,427 @@ class _IslamicStoryScreenState extends ConsumerState<IslamicStoryScreen> {
       StoryVoiceDialect.egyptian,
     );
 
-    return IosPage(
-      title: item.title,
-      subtitle: item.isProphet
-          ? copy.islamicFilterProphets
-          : copy.islamicFilterCompanions,
-      emoji: item.emoji,
-      pastel: Pastel.fromAccent(accent),
-      slivers: [
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
-            child: Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: cardColorOf(context),
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: softShadowOf(context),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      _Cover(
-                        storyId: item.id,
-                        emoji: item.emoji,
-                        accent: accent,
+    const gold = Color(0xFFD9A648);
+    final coverAsset = 'assets/islamic_stories/magazines/${item.id}/000.jpg';
+
+    return Scaffold(
+      backgroundColor: pageBgOf(context),
+      body: CustomScrollView(
+        physics: const BouncingScrollPhysics(
+          parent: AlwaysScrollableScrollPhysics(),
+        ),
+        slivers: [
+          // Full-Bleed Illustrated Cover Hero
+          SliverToBoxAdapter(
+            child: SizedBox(
+              height: 276 + MediaQuery.paddingOf(context).top,
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  bottom: Radius.circular(34),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Image.asset(
+                      coverAsset,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => DecoratedBox(
+                        decoration: const BoxDecoration(
+                          gradient: LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [Color(0xFF0E4537), Color(0xFF1F6F5B)],
+                          ),
+                        ),
+                        child: Center(
+                          child: EmojiIcon(item.emoji, size: 84),
+                        ),
                       ),
-                      const SizedBox(width: 12),
+                    ),
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          stops: [0.0, 0.45, 1.0],
+                          colors: [
+                            Color(0x66000000),
+                            Color(0x330A261E),
+                            Color(0xEB0A221B),
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Top bar (back + kind/star)
+                    Positioned(
+                      top: MediaQuery.paddingOf(context).top + 10,
+                      left: 16,
+                      right: 16,
+                      child: Row(
+                        children: [
+                          Pressable(
+                            onTap: () => Navigator.maybePop(context),
+                            child: Container(
+                              width: 42,
+                              height: 42,
+                              decoration: BoxDecoration(
+                                color: Colors.black.withValues(alpha: 0.34),
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white.withValues(alpha: 0.25),
+                                ),
+                              ),
+                              child: const Icon(
+                                AppIcons.back,
+                                color: Colors.white,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 11,
+                              vertical: 5,
+                            ),
+                            decoration: BoxDecoration(
+                              color: (item.isProphet ? accent : gold)
+                                  .withValues(alpha: 0.92),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              item.isProphet
+                                  ? copy.islamicFilterProphets
+                                  : copy.islamicFilterCompanions,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ),
+                          if (storyDone) ...[
+                            const SizedBox(width: 8),
+                            Container(
+                              width: 32,
+                              height: 32,
+                              decoration: const BoxDecoration(
+                                color: Color(0xFFFFD54F),
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: const Text(
+                                '⭐',
+                                style: TextStyle(fontSize: 16),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    // Title over cover bottom
+                    PositionedDirectional(
+                      start: 20,
+                      end: 20,
+                      bottom: 20,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              item.title,
+                              style: TextStyle(
+                                fontFamily: copy.isArabic
+                                    ? 'ArefRuqaa'
+                                    : appFont,
+                                fontSize: copy.isArabic ? 32 : 26,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                height: 1.2,
+                                shadows: const [
+                                  Shadow(
+                                    color: Color(0x99000000),
+                                    blurRadius: 12,
+                                    offset: Offset(0, 3),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          EmojiIcon(item.emoji, size: 36),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Action Deck Card
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  color: cardColorOf(context),
+                  borderRadius: BorderRadius.circular(24),
+                  border: Border.all(color: hairlineOf(context)),
+                  boxShadow: softShadowOf(context),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FutureBuilder<bool>(
+                      future: StoryMagazineCache.hasBundledAssets(item.id),
+                      builder: (context, snap) {
+                        final hasMagazine = snap.data == true;
+                        return Column(
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: _ActionButton(
+                                    label: _reading
+                                        ? (_preparing
+                                              ? copy.cancelPrepare
+                                              : copy.stopReading)
+                                        : copy.readEgyptian,
+                                    filled: true,
+                                    accent: accent,
+                                    active: _reading,
+                                    onTap: _toggleVoice,
+                                  ),
+                                ),
+                                if (hasMagazine) ...[
+                                  const SizedBox(width: 8),
+                                  Expanded(
+                                    child: _ActionButton(
+                                      label: copy.cartoonMagazine,
+                                      filled: false,
+                                      accent: accent,
+                                      onTap: () =>
+                                          openStoryMagazine(context, story),
+                                    ),
+                                  ),
+                                ],
+                              ],
+                            ),
+                            if (hasMagazine) ...[
+                              const SizedBox(height: 8),
+                              _ActionButton(
+                                label: copy.colorCover,
+                                filled: false,
+                                accent: gold,
+                                onTap: () {
+                                  final coloring = _prophetColoringAsset(
+                                    item.id,
+                                  );
+                                  if (coloring != null) {
+                                    openCoverColoring(
+                                      context,
+                                      title: item.title,
+                                      lineArt: true,
+                                      caption: _prophetColoringCaption[item.id],
+                                      image: AssetImage(coloring),
+                                      colored: AssetImage(
+                                        'assets/islamic_stories/magazines/${item.id}/colored.png',
+                                      ),
+                                      id: item.id,
+                                    );
+                                    return;
+                                  }
+                                  openCoverColoring(
+                                    context,
+                                    title: item.title,
+                                    image: AssetImage(
+                                      StoryMagazineCache.bundledPageAsset(
+                                        item.id,
+                                        0,
+                                      ),
+                                    ),
+                                    id: item.id,
+                                  );
+                                },
+                              ),
+                            ],
+                          ],
+                        );
+                      },
+                    ),
+                    if (_status.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Text(
+                        _status,
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: mutedInkOf(context),
+                        ),
+                      ),
+                    ],
+                    if (_voiceError != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        '$_voiceError',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: dangerColor,
+                          height: 1.35,
+                        ),
+                      ),
+                    ],
+                    FutureBuilder<bool>(
+                      future: StoryMagazineCache.hasBundledAssets(item.id),
+                      builder: (context, snap) {
+                        final magazineReady =
+                            (snap.data ?? false) ||
+                            StoryMagazineCache.isReady(story.id);
+                        if (!audioReady && !magazineReady) {
+                          return const SizedBox.shrink();
+                        }
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 8),
+                          child: Text(
+                            [
+                              if (audioReady) copy.egyptianVoice,
+                              if (magazineReady) copy.cartoonMagazine,
+                            ].join(' · '),
+                            style: TextStyle(
+                              fontSize: 11,
+                              color: mutedInkOf(context),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+
+          // Numbered Storybook Paragraph Cards
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            sliver: SliverList.builder(
+              itemCount: item.paragraphs.length,
+              itemBuilder: (context, i) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                    decoration: BoxDecoration(
+                      color: cardColorOf(context),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: hairlineOf(context)),
+                      boxShadow: softShadowOf(context),
+                    ),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Container(
+                          width: 26,
+                          height: 26,
+                          margin: const EdgeInsets.only(top: 3),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.12),
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: Text(
+                            '${i + 1}',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w900,
+                              color: accent,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            item.paragraphs[i],
+                            style: TextStyle(
+                              fontSize: 17,
+                              height: 1.75,
+                              fontWeight: FontWeight.w600,
+                              color: inkOf(context),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          if (item.moral.trim().isNotEmpty)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 18),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [
+                        accent.withValues(alpha: 0.14),
+                        gold.withValues(alpha: 0.14),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(22),
+                    border: Border.all(color: gold.withValues(alpha: 0.35)),
+                  ),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('✨', style: TextStyle(fontSize: 22)),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          item.title,
+                          copy.moralLabel(item.moral),
                           style: TextStyle(
-                            fontSize: 20,
+                            fontSize: 16,
+                            height: 1.65,
                             fontWeight: FontWeight.w800,
                             color: inkOf(context),
-                            height: 1.25,
                           ),
                         ),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
-                  FutureBuilder<bool>(
-                    future: StoryMagazineCache.hasBundledAssets(item.id),
-                    builder: (context, snap) {
-                      final hasMagazine = snap.data == true;
-                      return Column(
-                        children: [
-                          Row(
-                            children: [
-                              Expanded(
-                                child: _ActionButton(
-                                  label: _reading
-                                      ? (_preparing
-                                            ? copy.cancelPrepare
-                                            : copy.stopReading)
-                                      : copy.readEgyptian,
-                                  filled: true,
-                                  accent: accent,
-                                  active: _reading,
-                                  onTap: _toggleVoice,
-                                ),
-                              ),
-                              if (hasMagazine) ...[
-                                const SizedBox(width: 8),
-                                Expanded(
-                                  child: _ActionButton(
-                                    label: copy.cartoonMagazine,
-                                    filled: false,
-                                    accent: accent,
-                                    onTap: () =>
-                                        openStoryMagazine(context, story),
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
-                          if (hasMagazine) ...[
-                            const SizedBox(height: 8),
-                            _ActionButton(
-                              label: copy.colorCover,
-                              filled: false,
-                              accent: accent,
-                              onTap: () {
-                                final coloring = _prophetColoringAsset(item.id);
-                                if (coloring != null) {
-                                  openCoverColoring(
-                                    context,
-                                    title: item.title,
-                                    lineArt: true,
-                                    caption: _prophetColoringCaption[item.id],
-                                    image: AssetImage(coloring),
-                                    colored: AssetImage(
-                                      'assets/islamic_stories/magazines/${item.id}/colored.png',
-                                    ),
-                                    id: item.id,
-                                  );
-                                  return;
-                                }
-                                openCoverColoring(
-                                  context,
-                                  title: item.title,
-                                  image: AssetImage(
-                                    StoryMagazineCache.bundledPageAsset(
-                                      item.id,
-                                      0,
-                                    ),
-                                  ),
-                                  id: item.id,
-                                );
-                              },
-                            ),
-                          ],
-                        ],
-                      );
-                    },
-                  ),
-                  if (_status.isNotEmpty) ...[
-                    const SizedBox(height: 10),
-                    Text(
-                      _status,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: mutedInkOf(context),
-                      ),
-                    ),
-                  ],
-                  if (_voiceError != null) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      '$_voiceError',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        color: dangerColor,
-                        height: 1.35,
-                      ),
-                    ),
-                  ],
-                  FutureBuilder<bool>(
-                    future: StoryMagazineCache.hasBundledAssets(item.id),
-                    builder: (context, snap) {
-                      final magazineReady =
-                          (snap.data ?? false) ||
-                          StoryMagazineCache.isReady(story.id);
-                      if (!audioReady && !magazineReady) {
-                        return const SizedBox.shrink();
-                      }
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          [
-                            if (audioReady) copy.egyptianVoice,
-                            if (magazineReady) copy.cartoonMagazine,
-                          ].join(' · '),
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: mutedInkOf(context),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-          sliver: SliverList.builder(
-            itemCount: item.paragraphs.length,
-            itemBuilder: (context, i) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
-                  decoration: BoxDecoration(
-                    color: cardColorOf(context),
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Text(
-                    item.paragraphs[i],
-                    style: TextStyle(
-                      fontSize: 17,
-                      height: 1.7,
-                      fontWeight: FontWeight.w500,
-                      color: inkOf(context),
-                    ),
-                  ),
+          if (item.isProphet)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+                child: _FinishStoryButton(
+                  done: storyDone,
+                  label: storyDone
+                      ? copy.t('خدت النجمة', 'Star earned')
+                      : copy.t('خلّصت الحكاية', 'I finished the story'),
+                  onTap: () => ref
+                      .read(prophetProgressProvider.notifier)
+                      .markDone(item.id),
                 ),
-              );
-            },
-          ),
-        ),
-        if (item.moral.trim().isNotEmpty)
+              ),
+            ),
           SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: accent.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(color: accent.withValues(alpha: 0.18)),
-                ),
-                child: Text(
-                  copy.moralLabel(item.moral),
-                  style: TextStyle(
-                    fontSize: 16,
-                    height: 1.65,
-                    fontWeight: FontWeight.w700,
-                    color: inkOf(context),
-                  ),
-                ),
-              ),
+            child: SizedBox(
+              height: 40 + MediaQuery.paddingOf(context).bottom,
             ),
           ),
-        if (item.isProphet)
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-              child: _FinishStoryButton(
-                done: storyDone,
-                label: storyDone
-                    ? copy.t('خدت النجمة', 'Star earned')
-                    : copy.t('خلّصت الحكاية', 'I finished the story'),
-                onTap: () => ref
-                    .read(prophetProgressProvider.notifier)
-                    .markDone(item.id),
-              ),
-            ),
-          ),
-      ],
+        ],
+      ),
     );
   }
 }

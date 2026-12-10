@@ -172,7 +172,7 @@ class ShoppingNotifier extends Notifier<Map<String, ShoppingState>> {
         hidden: s.hidden.difference({item}),
       ),
     );
-  }  
+  }
 
   Future<void> removeExtra(DateTime weekStart, String item) =>
       removeItem(weekStart, item);
@@ -189,6 +189,10 @@ class ShoppingNotifier extends Notifier<Map<String, ShoppingState>> {
         hidden: isExtra ? s.hidden : {...s.hidden, item},
         prices: Map.of(s.prices)..remove(item),
         consumed: Map.of(s.consumed)..remove(item),
+        purchases: {
+          for (final e in s.purchases.entries)
+            if (e.key != item) e.key: e.value,
+        },
       ),
     );
   }
@@ -196,7 +200,9 @@ class ShoppingNotifier extends Notifier<Map<String, ShoppingState>> {
   Future<void> clearChecks(DateTime weekStart) =>
       _set(weekStart, of(weekStart).copyWith(checked: const {}));
 
-  /// Sets section budget + consumed. Null/zero budget clears both.
+  /// Sets section budget + consumed. Null/zero budget clears the allocation.
+  ///
+  /// Purchase lines, when present, stay and keep the spent total.
   Future<void> setSection(
     DateTime weekStart,
     String item, {
@@ -206,26 +212,70 @@ class ShoppingNotifier extends Notifier<Map<String, ShoppingState>> {
     final s = of(weekStart);
     final prices = Map.of(s.prices);
     final used = Map.of(s.consumed);
+    final lines = s.purchases[item] ?? const <SectionPurchase>[];
     if (budget == null || budget <= 0) {
       prices.remove(item);
-      used.remove(item);
-      return _set(weekStart, s.copyWith(prices: prices, consumed: used));
+    } else {
+      prices[item] = budget;
     }
-    prices[item] = budget;
-    final spent = (consumed == null || consumed < 0) ? 0.0 : consumed;
+    _writeConsumed(used, item, manual: consumed, lines: lines);
+    final checked = Set.of(s.checked);
+    if ((used[item] ?? 0) > 0) checked.add(item);
+    return _set(
+      weekStart,
+      s.copyWith(prices: prices, consumed: used, checked: checked),
+    );
+  }
+
+  /// Replaces the purchase lines of a section and syncs its spent total.
+  Future<void> setPurchases(
+    DateTime weekStart,
+    String item,
+    List<SectionPurchase> lines,
+  ) {
+    final s = of(weekStart);
+    final purchases = {for (final e in s.purchases.entries) e.key: e.value};
+    final kept = [
+      for (final line in lines)
+        if (line.amount > 0) line,
+    ];
+    final used = Map.of(s.consumed);
+    final checked = Set.of(s.checked);
+    if (kept.isEmpty) {
+      purchases.remove(item);
+      used.remove(item);
+    } else {
+      purchases[item] = kept;
+      used[item] = sectionPurchaseTotal(kept);
+      checked.add(item);
+    }
+    return _set(
+      weekStart,
+      s.copyWith(purchases: purchases, consumed: used, checked: checked),
+    );
+  }
+
+  void _writeConsumed(
+    Map<String, double> used,
+    String item, {
+    required double? manual,
+    required List<SectionPurchase> lines,
+  }) {
+    if (lines.isNotEmpty) {
+      final sum = sectionPurchaseTotal(lines);
+      if (sum <= 0) {
+        used.remove(item);
+      } else {
+        used[item] = sum;
+      }
+      return;
+    }
+    final spent = (manual == null || manual < 0) ? 0.0 : manual;
     if (spent <= 0) {
       used.remove(item);
     } else {
       used[item] = spent;
     }
-    final checked = Set.of(s.checked);
-    if (spent > 0) {
-      checked.add(item);
-    }
-    return _set(
-      weekStart,
-      s.copyWith(prices: prices, consumed: used, checked: checked),
-    );
   }
 
   /// A null or zero [price] removes budget + consumed. Kept for older call sites.

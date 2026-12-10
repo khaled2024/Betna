@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/storage/storage.dart';
+import '../../../profiles/logic/profiles_provider.dart';
 import '../data/game_progress.dart';
 
 final gameProgressProvider =
@@ -9,9 +10,13 @@ final gameProgressProvider =
     );
 
 class GameProgressNotifier extends Notifier<GameProgress> {
+  int _child = 0;
+
   @override
   GameProgress build() {
-    final raw = Storage.read(StorageKeys.kidGames) as Map?;
+    _child = ref.watch(activeChildIndexProvider);
+    final raw =
+        Storage.read(storageKeyForChild(StorageKeys.kidGames, _child)) as Map?;
     return raw == null
         ? const GameProgress()
         : GameProgress.fromJson(Map<String, dynamic>.from(raw));
@@ -19,7 +24,10 @@ class GameProgressNotifier extends Notifier<GameProgress> {
 
   Future<void> _save(GameProgress next) {
     state = next;
-    return Storage.write(StorageKeys.kidGames, next.toJson());
+    return Storage.write(
+      storageKeyForChild(StorageKeys.kidGames, _child),
+      next.toJson(),
+    );
   }
 
   /// Records a cleared level. Replaying an earlier level keeps the best.
@@ -45,6 +53,24 @@ class GameProgressNotifier extends Notifier<GameProgress> {
     level,
     state.moleCleared,
     (cleared) => state.copyWith(moleCleared: cleared),
+  );
+
+  Future<void> clearOddLevel(int level) => _mark(
+    level,
+    state.oddCleared,
+    (cleared) => state.copyWith(oddCleared: cleared),
+  );
+
+  Future<void> clearMoreLevel(int level) => _mark(
+    level,
+    state.moreCleared,
+    (cleared) => state.copyWith(moreCleared: cleared),
+  );
+
+  Future<void> clearColorLevel(int level) => _mark(
+    level,
+    state.colorCleared,
+    (cleared) => state.copyWith(colorCleared: cleared),
   );
 
   Future<void> addSnakesWin() =>

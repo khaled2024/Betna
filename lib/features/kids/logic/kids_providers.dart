@@ -5,16 +5,23 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/dates.dart';
 import '../../../core/storage/storage.dart';
+import '../../profiles/logic/profiles_provider.dart';
 import '../data/kid_models.dart';
+import 'stars_provider.dart';
 
 final kidVideosProvider = NotifierProvider<KidVideosNotifier, List<KidVideo>>(
   KidVideosNotifier.new,
 );
 
 class KidVideosNotifier extends Notifier<List<KidVideo>> {
+  int _child = 0;
+
+  String get _key => storageKeyForChild(StorageKeys.kidVideos, _child);
+
   @override
   List<KidVideo> build() {
-    final raw = Storage.read(StorageKeys.kidVideos) as List?;
+    _child = ref.watch(activeChildIndexProvider);
+    final raw = Storage.read(_key) as List?;
     return [
       for (final v in raw ?? const [])
         KidVideo.fromJson(Map<String, dynamic>.from(v as Map)),
@@ -22,7 +29,7 @@ class KidVideosNotifier extends Notifier<List<KidVideo>> {
   }
 
   Future<void> _save() => Storage.write(
-    StorageKeys.kidVideos,
+    _key,
     state.map((v) => v.toJson()).toList(),
   );
 
@@ -32,6 +39,52 @@ class KidVideosNotifier extends Notifier<List<KidVideo>> {
     state = [...state, video];
     await _save();
     return true;
+  }
+
+  /// Adds multiple videos at once (e.g., from a YouTube playlist), skipping
+  /// duplicates. Returns how many new videos were added.
+  Future<int> addMany(Iterable<KidVideo> videos) async {
+    final seen = {for (final v in state) v.youtubeId};
+    final fresh = <KidVideo>[];
+    for (final v in videos) {
+      if (seen.add(v.youtubeId)) fresh.add(v);
+    }
+    if (fresh.isEmpty) return 0;
+    state = [...state, ...fresh];
+    await _save();
+    return fresh.length;
+  }
+
+  Future<void> updateCategory(String id, VideoCategory category) {
+    state = [
+      for (final v in state)
+        if (v.id == id) v.copyWith(category: category) else v,
+    ];
+    return _save();
+  }
+
+  /// Copies [videos] into another child's video list, skipping duplicates.
+  /// Returns how many new videos were copied.
+  Future<int> copyToChild(int targetChildSlot, List<KidVideo> videos) async {
+    if (targetChildSlot == _child || videos.isEmpty) return 0;
+    final key = storageKeyForChild(StorageKeys.kidVideos, targetChildSlot);
+    final raw = Storage.read(key) as List? ?? const [];
+    final existing = [
+      for (final v in raw)
+        KidVideo.fromJson(Map<String, dynamic>.from(v as Map)),
+    ];
+    final seen = {for (final v in existing) v.youtubeId};
+    final added = <KidVideo>[];
+    var seq = DateTime.now().microsecondsSinceEpoch;
+    for (final v in videos) {
+      if (seen.add(v.youtubeId)) {
+        added.add(v.copyWith(id: '${seq++}'));
+      }
+    }
+    if (added.isEmpty) return 0;
+    final next = [...existing, ...added];
+    await Storage.write(key, next.map((v) => v.toJson()).toList());
+    return added.length;
   }
 
   Future<void> remove(String id) {
@@ -61,23 +114,55 @@ final kidSettingsProvider = NotifierProvider<KidSettingsNotifier, KidSettings>(
 );
 
 class KidSettingsNotifier extends Notifier<KidSettings> {
+  int _child = 0;
+
+  String get _key => storageKeyForChild(StorageKeys.kidSettings, _child);
+
   @override
   KidSettings build() {
-    final raw = Storage.read(StorageKeys.kidSettings) as Map?;
-    return raw == null
-        ? const KidSettings()
-        : KidSettings.fromJson(Map<String, dynamic>.from(raw));
+    _child = ref.watch(activeChildIndexProvider);
+    final raw = Storage.read(_key) as Map?;
+    if (raw != null) {
+      return KidSettings.fromJson(Map<String, dynamic>.from(raw));
+    }
+    // First time for a later child: copy family settings (PIN/limits) from slot 0.
+    if (_child > 0) {
+      final seed = Storage.read(StorageKeys.kidSettings) as Map?;
+      if (seed != null) {
+        final copied = KidSettings.fromJson(Map<String, dynamic>.from(seed));
+        Storage.write(_key, copied.toJson());
+        return copied;
+      }
+    }
+    return const KidSettings();
   }
 
   Future<void> _set(KidSettings s) {
     state = s;
-    return Storage.write(StorageKeys.kidSettings, s.toJson());
+    return Storage.write(_key, s.toJson());
+  }
+
+  /// Family PIN: write the same hash to every child slot.
+  Future<void> _writePinToAll(String pinHash) async {
+    final next = state.copyWith(pinHash: pinHash);
+    state = next;
+    final count = ref.read(kidProfilesProvider).length;
+    for (var i = 0; i < count; i++) {
+      final key = storageKeyForChild(StorageKeys.kidSettings, i);
+      final raw = Storage.read(key) as Map?;
+      final current = raw == null
+          ? (i == _child ? next : const KidSettings())
+          : KidSettings.fromJson(Map<String, dynamic>.from(raw));
+      final updated = i == _child
+          ? next
+          : current.copyWith(pinHash: pinHash);
+      await Storage.write(key, updated.toJson());
+    }
   }
 
   bool checkPin(String pin) => state.pinHash == hashPin(pin);
 
-  Future<void> setPin(String pin) =>
-      _set(state.copyWith(pinHash: hashPin(pin)));
+  Future<void> setPin(String pin) => _writePinToAll(hashPin(pin));
 
   Future<void> setDailyLimit(int minutes) =>
       _set(state.copyWith(dailyLimitMinutes: minutes));
@@ -105,15 +190,20 @@ final kidStatsProvider = NotifierProvider<KidStatsNotifier, KidStats>(
 );
 
 class KidStatsNotifier extends Notifier<KidStats> {
+  int _child = 0;
+
+  String get _key => storageKeyForChild(StorageKeys.kidStats, _child);
+
   @override
   KidStats build() {
-    final raw = Storage.read(StorageKeys.kidStats) as Map?;
+    _child = ref.watch(activeChildIndexProvider);
+    final raw = Storage.read(_key) as Map?;
     return raw == null
         ? const KidStats()
         : KidStats.fromJson(Map<String, dynamic>.from(raw));
   }
 
-  Future<void> save() => Storage.write(StorageKeys.kidStats, state.toJson());
+  Future<void> save() => Storage.write(_key, state.toJson());
 
   /// Returns true when the video is now a favourite.
   bool toggleFavorite(String youtubeId) {
@@ -177,9 +267,14 @@ final watchUsageProvider = NotifierProvider<WatchUsageNotifier, WatchUsage>(
 class WatchUsageNotifier extends Notifier<WatchUsage> {
   static String get _today => dateKey(DateTime.now());
 
+  int _child = 0;
+
   @override
   WatchUsage build() {
-    final raw = Storage.read(StorageKeys.watchUsage) as Map?;
+    _child = ref.watch(activeChildIndexProvider);
+    final raw = Storage.read(
+      storageKeyForChild(StorageKeys.watchUsage, _child),
+    ) as Map?;
     final usage = raw == null
         ? null
         : WatchUsage.fromJson(Map<String, dynamic>.from(raw));
@@ -196,7 +291,10 @@ class WatchUsageNotifier extends Notifier<WatchUsage> {
     if (persist) save();
   }
 
-  Future<void> save() => Storage.write(StorageKeys.watchUsage, state.toJson());
+  Future<void> save() => Storage.write(
+    storageKeyForChild(StorageKeys.watchUsage, _child),
+    state.toJson(),
+  );
 
   Future<void> giveBack(int seconds) {
     final left = todaySeconds - seconds;
@@ -216,3 +314,29 @@ bool isTimeUp(
 }) =>
     settings.dailyLimitMinutes > 0 &&
     secondsWatched >= (settings.dailyLimitMinutes + bonusMinutes) * 60;
+
+/// Disk snapshot for a child slot (mom home cards for both kids).
+int videoCountForChild(int childIndex) {
+  final raw =
+      Storage.read(storageKeyForChild(StorageKeys.kidVideos, childIndex))
+          as List?;
+  return raw?.length ?? 0;
+}
+
+int watchMinutesTodayForChild(int childIndex) {
+  final today = dateKey(DateTime.now());
+  final raw =
+      Storage.read(storageKeyForChild(StorageKeys.watchUsage, childIndex))
+          as Map?;
+  if (raw == null) return 0;
+  final usage = WatchUsage.fromJson(Map<String, dynamic>.from(raw));
+  if (usage.date != today) return 0;
+  return usage.secondsWatched ~/ 60;
+}
+
+int todayStarsCountForChild(int childIndex) {
+  final raw =
+      Storage.read(storageKeyForChild(StorageKeys.stars, childIndex)) as Map?;
+  if (raw == null) return 0;
+  return StarState.fromJson(Map<String, dynamic>.from(raw)).todayStars.length;
+}

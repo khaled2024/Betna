@@ -75,11 +75,42 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     );
   }
 
+  List<String> _visibleItems(
+    WeekPlan plan,
+    List<Meal> meals,
+    ShoppingState shopping,
+  ) {
+    final fromMeals = shoppingItems(
+      plan,
+      meals,
+    ).where((e) => !shopping.hidden.contains(e)).toList();
+    final extras = shopping.extras
+        .where((e) => !fromMeals.contains(e) && !shopping.hidden.contains(e))
+        .toList();
+    return [...fromMeals, ...extras];
+  }
+
   Future<void> _editSection(
     String item, {
     double? budget,
     double? consumed,
   }) async {
+    final shopping =
+        ref.read(shoppingProvider)[dateKey(_weekStart)] ??
+        const ShoppingState();
+    final meals = ref.read(mealsProvider);
+    final plan = ref.read(weekPlansProvider)[dateKey(_weekStart)] ?? const {};
+    final visible = _visibleItems(plan, meals, shopping);
+    final planned = shoppingPlanned(shopping, visible);
+    final selfAllocated = shopping.prices[item] ?? 0;
+    final selfUsed = shopping.spentFor(item);
+    final self = selfAllocated > selfUsed ? selfAllocated : selfUsed;
+    final now = DateTime.now();
+    final monthSpent = shoppingSpentInMonth(
+      ref.read(shoppingProvider),
+      DateTime(now.year, now.month),
+    );
+    final carried = monthSpent - shopping.spent;
     final result = await showModalBottomSheet<_SectionEdit>(
       context: context,
       isScrollControlled: true,
@@ -88,7 +119,13 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
         item: item,
         budget: budget,
         consumed: consumed,
+        purchases: shopping.purchases[item] ?? const [],
+        monthBudget: ref.read(budgetProvider),
+        otherPlanned: (carried < 0 ? 0 : carried) + (planned - self),
         copy: ref.read(appCopyProvider),
+        onPurchases: (lines) => ref
+            .read(shoppingProvider.notifier)
+            .setPurchases(_weekStart, item, lines),
       ),
     );
     if (result == null) return;
@@ -169,6 +206,9 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
     final monthStart = DateTime(now.year, now.month, 1);
     final monthEnd = DateTime(now.year, now.month + 1, 0);
     final monthSpent = shoppingSpentInMonth(shoppingByWeek, monthStart);
+    final weekPlanned = shoppingPlanned(shopping, all);
+    final carried = monthSpent - shopping.spent;
+    final planned = (carried < 0 ? 0 : carried) + weekPlanned;
     final brand = brandOf(context);
     final over = budget > 0 && monthSpent > budget;
 
@@ -250,6 +290,7 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                       copy: copy,
                       budget: budget,
                       spent: monthSpent,
+                      planned: planned,
                       done: done,
                       total: all.length,
                       onEdit: () => _editBudget(budget),
@@ -334,11 +375,17 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
                           item: item,
                           checked: shopping.checked.contains(item),
                           budget: shopping.prices[item],
-                          consumed: shopping.consumed[item],
+                          consumed: shopping.spentFor(item) == 0
+                              ? shopping.consumed[item]
+                              : shopping.spentFor(item),
+                          purchaseCount: shopping.purchases[item]?.length ?? 0,
                           onEdit: () => _editSection(
                             item,
                             budget: shopping.prices[item],
-                            consumed: shopping.consumed[item],
+                            consumed:
+                                shopping.purchases[item]?.isNotEmpty == true
+                                ? shopping.spentFor(item)
+                                : shopping.consumed[item],
                           ),
                           onToggle: () {
                             HapticFeedback.selectionClick();
@@ -366,6 +413,7 @@ class _HeroBudget extends StatelessWidget {
     required this.copy,
     required this.budget,
     required this.spent,
+    required this.planned,
     required this.done,
     required this.total,
     required this.onEdit,
@@ -374,6 +422,7 @@ class _HeroBudget extends StatelessWidget {
   final AppCopy copy;
   final double budget;
   final double spent;
+  final double planned;
   final int done;
   final int total;
   final VoidCallback onEdit;
@@ -382,18 +431,30 @@ class _HeroBudget extends StatelessWidget {
   Widget build(BuildContext context) {
     final brand = brandOf(context);
     final over = budget > 0 && spent > budget;
-    final accent = over ? dangerColor : brand;
+    final planOver = budget > 0 && planned > budget;
+    final alert = over || planOver;
+    final accent = alert ? dangerColor : brand;
     final left = budget - spent;
     final ratio = budget <= 0 ? 0.0 : (spent / budget).clamp(0.0, 1.0);
     final listDone = total > 0 && done == total;
 
     final headline = budget <= 0
         ? copy.monthSpentOnly(copy.priceWithCurrency(_money(spent)))
+        : (alert
+              ? copy.budgetWontFinish
+              : copy.sectionLeftHero(copy.priceWithCurrency(_money(left))));
+
+    final warning = !alert
+        ? null
         : (over
-              ? copy.sectionBudgetOver(
+              ? copy.monthWontLast(
                   copy.priceWithCurrency(_money(spent - budget)),
                 )
-              : copy.sectionLeftHero(copy.priceWithCurrency(_money(left))));
+              : copy.sectionsWontCover(
+                  copy.priceWithCurrency(_money(planned)),
+                  copy.priceWithCurrency(_money(budget)),
+                  copy.priceWithCurrency(_money(planned - budget)),
+                ));
 
     return Material(
       color: cardColorOf(context),
@@ -459,6 +520,10 @@ class _HeroBudget extends StatelessWidget {
                 const SizedBox(height: 14),
                 _GrowBar(value: ratio, color: accent),
               ],
+              if (warning != null) ...[
+                const SizedBox(height: 12),
+                _BudgetAlert(message: warning),
+              ],
               if (total > 0) ...[
                 const SizedBox(height: 12),
                 Text(
@@ -500,6 +565,42 @@ class _GrowBar extends StatelessWidget {
           backgroundColor: pageBgOf(context),
           color: color,
         ),
+      ),
+    );
+  }
+}
+
+class _BudgetAlert extends StatelessWidget {
+  const _BudgetAlert({required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: dangerColor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Icon(AppIcons.warning, size: 18, color: dangerColor),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              message,
+              style: const TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: dangerColor,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -565,6 +666,7 @@ class _ShoppingRow extends StatelessWidget {
     required this.onRemove,
     required this.budget,
     required this.consumed,
+    required this.purchaseCount,
     required this.onEdit,
   });
 
@@ -573,6 +675,7 @@ class _ShoppingRow extends StatelessWidget {
   final bool checked;
   final double? budget;
   final double? consumed;
+  final int purchaseCount;
   final VoidCallback onEdit;
   final VoidCallback onToggle;
   final VoidCallback onRemove;
@@ -611,8 +714,7 @@ class _ShoppingRow extends StatelessWidget {
         child: Material(
           color: Colors.transparent,
           child: InkWell(
-            onTap: onToggle,
-            onLongPress: onEdit,
+            onTap: onEdit,
             borderRadius: BorderRadius.circular(18),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(12, 12, 6, 12),
@@ -621,7 +723,14 @@ class _ShoppingRow extends StatelessWidget {
                 children: [
                   Row(
                     children: [
-                      _Check(checked: checked, color: brand),
+                      GestureDetector(
+                        onTap: onToggle,
+                        behavior: HitTestBehavior.opaque,
+                        child: Padding(
+                          padding: const EdgeInsets.all(4),
+                          child: _Check(checked: checked, color: brand),
+                        ),
+                      ),
                       const SizedBox(width: 10),
                       Expanded(
                         child: AnimatedDefaultTextStyle(
@@ -677,6 +786,28 @@ class _ShoppingRow extends StatelessWidget {
                             ),
                           ),
                         )
+                      else if (used > 0)
+                        Pressable(
+                          onTap: onEdit,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: brand.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: Text(
+                              copy.priceWithCurrency(_money(used)),
+                              style: TextStyle(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w800,
+                                color: brand,
+                              ),
+                            ),
+                          ),
+                        )
                       else
                         Pressable(
                           onTap: onEdit,
@@ -718,6 +849,23 @@ class _ShoppingRow extends StatelessWidget {
                       ),
                     ],
                   ),
+                  if (purchaseCount > 0) ...[
+                    const SizedBox(height: 6),
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(
+                        start: 42,
+                        end: 8,
+                      ),
+                      child: Text(
+                        copy.purchaseCount(purchaseCount),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: mutedInkOf(context),
+                        ),
+                      ),
+                    ),
+                  ],
                   if (hasBudget) ...[
                     const SizedBox(height: 8),
                     Padding(
@@ -845,12 +993,20 @@ class _SectionBudgetSheet extends StatefulWidget {
   const _SectionBudgetSheet({
     required this.item,
     required this.copy,
+    required this.purchases,
+    required this.monthBudget,
+    required this.otherPlanned,
+    required this.onPurchases,
     this.budget,
     this.consumed,
   });
 
   final String item;
   final AppCopy copy;
+  final List<SectionPurchase> purchases;
+  final double monthBudget;
+  final double otherPlanned;
+  final void Function(List<SectionPurchase> lines) onPurchases;
   final double? budget;
   final double? consumed;
 
@@ -867,12 +1023,17 @@ class _SectionBudgetSheetState extends State<_SectionBudgetSheet> {
         ? ''
         : _money(widget.consumed!),
   );
+  late final _nameCtrl = TextEditingController();
+  late final _amountCtrl = TextEditingController();
+  late List<SectionPurchase> _lines = [...widget.purchases];
 
   @override
   void initState() {
     super.initState();
     _budgetCtrl.addListener(_refresh);
     _consumedCtrl.addListener(_refresh);
+    _nameCtrl.addListener(_refresh);
+    _amountCtrl.addListener(_refresh);
   }
 
   void _refresh() => setState(() {});
@@ -881,7 +1042,38 @@ class _SectionBudgetSheetState extends State<_SectionBudgetSheet> {
   void dispose() {
     _budgetCtrl.dispose();
     _consumedCtrl.dispose();
+    _nameCtrl.dispose();
+    _amountCtrl.dispose();
     super.dispose();
+  }
+
+  void _addLine() {
+    final name = _nameCtrl.text.trim();
+    final amount = _parseMoney(_amountCtrl.text);
+    if (name.isEmpty || amount == null || amount <= 0) return;
+    final next = [..._lines];
+    if (next.isEmpty) {
+      final legacy = _parseMoney(_consumedCtrl.text) ?? 0;
+      if (legacy > 0) {
+        next.add(
+          SectionPurchase(id: _newPurchaseId(), name: '', amount: legacy),
+        );
+      }
+    }
+    next.add(SectionPurchase(id: _newPurchaseId(), name: name, amount: amount));
+    _nameCtrl.clear();
+    _amountCtrl.clear();
+    setState(() => _lines = next);
+    widget.onPurchases(next);
+  }
+
+  void _removeLine(String id) {
+    final next = [
+      for (final line in _lines)
+        if (line.id != id) line,
+    ];
+    setState(() => _lines = next);
+    widget.onPurchases(next);
   }
 
   @override
@@ -889,13 +1081,22 @@ class _SectionBudgetSheetState extends State<_SectionBudgetSheet> {
     final copy = widget.copy;
     final brand = brandOf(context);
     final allocated = _parseMoney(_budgetCtrl.text) ?? 0;
-    final used = _parseMoney(_consumedCtrl.text) ?? 0;
+    final lineTotal = sectionPurchaseTotal(_lines);
+    final used = _lines.isEmpty
+        ? (_parseMoney(_consumedCtrl.text) ?? 0)
+        : lineTotal;
     final hasBudget = allocated > 0;
     final ratio = hasBudget ? (used / allocated).clamp(0.0, 1.0) : 0.0;
     final over = hasBudget && used > allocated;
     final accent = over ? dangerColor : brand;
     final left = hasBudget ? (allocated - used) : 0.0;
+    final cap = hasBudget ? allocated : 0.0;
+    final thisNeed = cap > used ? cap : used;
+    final monthPressure = widget.otherPlanned + thisNeed;
+    final monthShort =
+        widget.monthBudget > 0 && monthPressure > widget.monthBudget;
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
+    final focusBudget = widget.budget == null || widget.budget! <= 0;
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
@@ -961,20 +1162,151 @@ class _SectionBudgetSheetState extends State<_SectionBudgetSheet> {
                   const SizedBox(height: 14),
                   _GrowBar(value: ratio, color: accent),
                 ],
+                if (monthShort) ...[
+                  const SizedBox(height: 14),
+                  _BudgetAlert(
+                    message: copy.sectionsWontCover(
+                      copy.priceWithCurrency(_money(monthPressure)),
+                      copy.priceWithCurrency(_money(widget.monthBudget)),
+                      copy.priceWithCurrency(
+                        _money(monthPressure - widget.monthBudget),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 20),
                 _SheetField(
                   label: copy.sectionBudgetField,
                   controller: _budgetCtrl,
                   placeholder: '1000',
                   currency: copy.currencyShort,
-                  autofocus: true,
+                  autofocus: focusBudget,
                 ),
-                const SizedBox(height: 12),
-                _SheetField(
-                  label: copy.sectionConsumedField,
-                  controller: _consumedCtrl,
-                  placeholder: '0',
-                  currency: copy.currencyShort,
+                if (_lines.isEmpty) ...[
+                  const SizedBox(height: 12),
+                  _SheetField(
+                    label: copy.sectionConsumedField,
+                    controller: _consumedCtrl,
+                    placeholder: '0',
+                    currency: copy.currencyShort,
+                  ),
+                ],
+                const SizedBox(height: 22),
+                Text(
+                  copy.sectionPurchasesTitle,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: inkOf(context),
+                  ),
+                ),
+                if (_lines.isEmpty) ...[
+                  const SizedBox(height: 4),
+                  Text(
+                    copy.purchasesEmptyHint,
+                    style: TextStyle(fontSize: 12, color: mutedInkOf(context)),
+                  ),
+                ],
+                const SizedBox(height: 10),
+                for (final line in _lines)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 8),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            line.name.isEmpty
+                                ? copy.previousAmountName
+                                : line.name,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w700,
+                              color: inkOf(context),
+                            ),
+                          ),
+                        ),
+                        Text(
+                          copy.priceWithCurrency(_money(line.amount)),
+                          style: TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w800,
+                            color: inkOf(context),
+                          ),
+                        ),
+                        CupertinoButton(
+                          padding: const EdgeInsetsDirectional.only(start: 4),
+                          minimumSize: const Size(32, 32),
+                          onPressed: () => _removeLine(line.id),
+                          child: Icon(
+                            AppIcons.removeCircle,
+                            size: 18,
+                            color: mutedInkOf(context),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      flex: 3,
+                      child: CupertinoTextField(
+                        controller: _nameCtrl,
+                        autofocus: !focusBudget,
+                        textInputAction: TextInputAction.next,
+                        placeholder: copy.purchaseNameHint,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: pageBgOf(context),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: hairlineOf(context)),
+                        ),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          color: inkOf(context),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    SizedBox(
+                      width: 88,
+                      child: CupertinoTextField(
+                        controller: _amountCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        textAlign: TextAlign.center,
+                        placeholder: copy.purchaseAmountHint,
+                        onSubmitted: (_) => _addLine(),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: pageBgOf(context),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: hairlineOf(context)),
+                        ),
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w800,
+                          color: inkOf(context),
+                        ),
+                      ),
+                    ),
+                    CupertinoButton(
+                      padding: const EdgeInsetsDirectional.only(start: 4),
+                      minimumSize: const Size(36, 36),
+                      onPressed: _addLine,
+                      child: Icon(AppIcons.addCircle, color: brand, size: 28),
+                    ),
+                  ],
                 ),
                 const SizedBox(height: 18),
                 SizedBox(
@@ -985,16 +1317,16 @@ class _SectionBudgetSheetState extends State<_SectionBudgetSheet> {
                     padding: EdgeInsets.zero,
                     onPressed: () {
                       final b = _parseMoney(_budgetCtrl.text);
+                      final spent = _lines.isEmpty
+                          ? (_parseMoney(_consumedCtrl.text) ?? 0)
+                          : sectionPurchaseTotal(_lines);
                       if (b == null || b <= 0) {
                         Navigator.pop(context, const _SectionEdit.clear());
                         return;
                       }
                       Navigator.pop(
                         context,
-                        _SectionEdit(
-                          budget: b,
-                          consumed: _parseMoney(_consumedCtrl.text) ?? 0,
-                        ),
+                        _SectionEdit(budget: b, consumed: spent),
                       );
                     },
                     child: Text(
@@ -1112,6 +1444,11 @@ class _SheetField extends StatelessWidget {
 
 String _money(double v) =>
     v == v.roundToDouble() ? v.toStringAsFixed(0) : v.toStringAsFixed(1);
+
+int _purchaseSeq = 0;
+
+String _newPurchaseId() =>
+    '${DateTime.now().microsecondsSinceEpoch}-${_purchaseSeq++}';
 
 double? _parseMoney(String text) {
   const arabic = '٠١٢٣٤٥٦٧٨٩';

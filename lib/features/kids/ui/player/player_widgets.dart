@@ -48,8 +48,10 @@ class _ShortInfo extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final bottom = MediaQuery.paddingOf(context).bottom;
-    final kidName = ref.watch(profilesProvider)[ProfileId.kid]?.name ?? '';
-    final feedTitle = currentAppCopy().kidVideosFeed(kidName);
+    final kid = ref.watch(profilesProvider)[ProfileId.kid];
+    final copy = ref.watch(appCopyProvider);
+    final pet = ref.watch(petProvider);
+    final feedTitle = copy.kidVideosFeed(kid?.name ?? '');
     return Stack(
       fit: StackFit.expand,
       children: [
@@ -58,8 +60,8 @@ class _ShortInfo extends ConsumerWidget {
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.transparent, Colors.black54],
-              stops: [0.72, 1],
+              colors: [Colors.transparent, Colors.black54, Color(0xCC000000)],
+              stops: [0.65, 0.86, 1],
             ),
           ),
         ),
@@ -71,18 +73,80 @@ class _ShortInfo extends ConsumerWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
+              // Category badge + pet reward hint for useful videos
+              Wrap(
+                spacing: 6,
+                runSpacing: 4,
                 children: [
                   Container(
-                    width: 34,
-                    height: 34,
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(colors: kidGradient),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
                     ),
-                    alignment: Alignment.center,
-                    child: const EmojiIcon('👧', size: 22),
+                    decoration: BoxDecoration(
+                      color: video.category.color.withValues(alpha: 0.88),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      '${video.category.emoji} ${video.category.label(arabic: copy.isArabic)}',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                      ),
+                    ),
                   ),
+                  if (video.category.givesPetTreat)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 9,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.black.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                          color: const Color(0xFFFFD54F).withValues(alpha: 0.7),
+                        ),
+                      ),
+                      child: Text(
+                        '+1 ${pet.species.treatEmoji()}',
+                        style: const TextStyle(
+                          color: Color(0xFFFFE59E),
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  if (kid != null)
+                    Container(
+                      padding: const EdgeInsets.all(1.5),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                      ),
+                      child: AvatarView(
+                        profile: kid,
+                        size: 30,
+                        color: kid.accent,
+                      ),
+                    )
+                  else
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: const BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: LinearGradient(colors: kidGradient),
+                      ),
+                      alignment: Alignment.center,
+                      child: const EmojiIcon('👧', size: 22),
+                    ),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
@@ -91,7 +155,7 @@ class _ShortInfo extends ConsumerWidget {
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 15,
+                        fontSize: 14.5,
                         fontWeight: FontWeight.w800,
                         shadows: _shadow,
                       ),
@@ -99,14 +163,14 @@ class _ShortInfo extends ConsumerWidget {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               EmojiText(
                 video.title,
-                maxLines: 1,
+                maxLines: 2,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 15,
-                  fontWeight: FontWeight.w600,
+                  fontWeight: FontWeight.w700,
                   height: 1.35,
                   shadows: _shadow,
                 ),
@@ -215,8 +279,24 @@ class _RailButton extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(height: 40, child: Center(child: child)),
-              const SizedBox(height: 2),
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: active
+                      ? kidColor.withValues(alpha: 0.32)
+                      : Colors.black.withValues(alpha: 0.36),
+                  border: Border.all(
+                    color: active
+                        ? kidColor.withValues(alpha: 0.85)
+                        : Colors.white.withValues(alpha: 0.22),
+                  ),
+                ),
+                alignment: Alignment.center,
+                child: child,
+              ),
+              const SizedBox(height: 4),
               Text(
                 label,
                 style: const TextStyle(
@@ -966,6 +1046,170 @@ class _SeekSkipButton extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Calm visual time-left indicator with a smooth battery/bar that shifts from
+/// green -> warm amber (<= 5 min) -> soft coral (<= 2 min).
+class _TimeBatteryPill extends StatelessWidget {
+  const _TimeBatteryPill({
+    required this.secondsLeft,
+    required this.totalSeconds,
+    required this.label,
+  });
+
+  final int secondsLeft;
+  final int totalSeconds;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final ratio = totalSeconds <= 0
+        ? 0.0
+        : (secondsLeft / totalSeconds).clamp(0.0, 1.0);
+    final low = secondsLeft <= 2 * 60;
+    final soon = secondsLeft <= 5 * 60;
+    final barColor = low
+        ? const Color(0xFFFF6B6B)
+        : soon
+        ? const Color(0xFFFFB703)
+        : const Color(0xFF4ADE80);
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.45),
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(
+          color: soon
+              ? barColor.withValues(alpha: 0.75)
+              : Colors.white.withValues(alpha: 0.2),
+        ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(soon ? '🌙' : '⏳', style: const TextStyle(fontSize: 13)),
+          const SizedBox(width: 6),
+          SizedBox(
+            width: 34,
+            height: 7,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: ColoredBox(
+                color: Colors.white.withValues(alpha: 0.22),
+                child: Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: AnimatedFractionallySizedBox(
+                    duration: const Duration(milliseconds: 450),
+                    widthFactor: ratio,
+                    child: ColoredBox(color: barColor),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: TextStyle(
+              color: soon ? barColor : Colors.white,
+              fontSize: 12,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kid-friendly category filter bar shown below the player top bar.
+class _CategoryBar extends StatelessWidget {
+  const _CategoryBar({
+    required this.categories,
+    required this.selected,
+    required this.arabic,
+    required this.allLabel,
+    required this.onSelect,
+  });
+
+  final List<VideoCategory> categories;
+  final VideoCategory? selected;
+  final bool arabic;
+  final String allLabel;
+  final ValueChanged<VideoCategory?> onSelect;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 36,
+      child: ListView(
+        scrollDirection: Axis.horizontal,
+        children: [
+          _PlayerCatChip(
+            label: '✨ $allLabel',
+            selected: selected == null,
+            color: kidColor,
+            onTap: () => onSelect(null),
+          ),
+          for (final cat in categories) ...[
+            const SizedBox(width: 6),
+            _PlayerCatChip(
+              label: '${cat.emoji} ${cat.label(arabic: arabic)}',
+              selected: selected == cat,
+              color: cat.color,
+              onTap: () => onSelect(cat),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _PlayerCatChip extends StatelessWidget {
+  const _PlayerCatChip({
+    required this.label,
+    required this.selected,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: selected
+              ? color.withValues(alpha: 0.92)
+              : Colors.black.withValues(alpha: 0.42),
+          borderRadius: BorderRadius.circular(99),
+          border: Border.all(
+            color: selected
+                ? Colors.white.withValues(alpha: 0.7)
+                : Colors.white.withValues(alpha: 0.2),
+          ),
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          label,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 12.5,
+            fontWeight: FontWeight.w800,
+          ),
         ),
       ),
     );

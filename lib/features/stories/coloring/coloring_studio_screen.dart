@@ -10,7 +10,6 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/ui/app_icons.dart';
-import '../../../core/ui/motion.dart';
 import '../../kids/logic/stars_provider.dart';
 import '../../settings/logic/app_language_provider.dart';
 import 'coloring_engine.dart';
@@ -335,13 +334,20 @@ class _ColoringStudioScreenState extends ConsumerState<ColoringStudioScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('اسم النسخة'),
-        content: TextField(controller: controller, autofocus: true, decoration: const InputDecoration(hintText: 'مثلاً: محاولة ١')),
+        content: TextField(
+          controller: controller,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'مثلاً: محاولة ١'),
+        ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, controller.text.trim()), child: const Text('حفظ')),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text.trim()),
+            child: const Text('حفظ'),
+          ),
         ],
       ),
-    );
+    ).whenComplete(controller.dispose);
   }
 
   void _maybeAwardStar() {
@@ -450,7 +456,7 @@ class _ColoringStudioScreenState extends ConsumerState<ColoringStudioScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _toolbar(copy),
+            _toolbar(),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
               child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis,
@@ -485,7 +491,14 @@ class _ColoringStudioScreenState extends ConsumerState<ColoringStudioScreen> {
                                   if (!widget.lineArt) const ColoredBox(color: Color(0x55FFFFFF)),
                                   if (_overlay != null) RawImage(image: _overlay, fit: BoxFit.fill, filterQuality: FilterQuality.medium),
                                   // free-hand strokes
-                                  CustomPaint(painter: _StrokePainter([..._strokes, if (_activeStroke != null) _activeStroke!], plateSize: _plate == null ? frame.size : Size(_plate!.width.toDouble(), _plate!.height.toDouble()))),
+                                  CustomPaint(
+                                    painter: _StrokePainter(
+                                      [..._strokes, ?_activeStroke],
+                                      plateSize: _plate == null
+                                          ? frame.size
+                                          : Size(_plate!.width.toDouble(), _plate!.height.toDouble()),
+                                    ),
+                                  ),
                                   if (ready && !_zoomMode)
                                     _drawMode
                                         ? Listener(
@@ -498,7 +511,6 @@ class _ColoringStudioScreenState extends ConsumerState<ColoringStudioScreen> {
                                         : Listener(
                                             behavior: HitTestBehavior.opaque,
                                             onPointerDown: (e) => _fillAt(e.localPosition, frame.size),
-                                            onPointerMove: (e) => _fillAt(e.localPosition, frame.size),
                                           ),
                                   if (!ready && !_failed) const Center(child: CircularProgressIndicator(strokeWidth: 3)),
                                   if (_failed) Center(child: Text(copy.t('الصورة متعملتش', 'The picture did not open'))),
@@ -522,7 +534,7 @@ class _ColoringStudioScreenState extends ConsumerState<ColoringStudioScreen> {
     );
   }
 
-  Widget _toolbar(dynamic copy) {
+  Widget _toolbar() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
       child: Wrap(
@@ -558,9 +570,30 @@ class _ColoringStudioScreenState extends ConsumerState<ColoringStudioScreen> {
         spacing: 8,
         crossAxisAlignment: WrapCrossAlignment.center,
         children: [
-          ChoiceChip(label: const Text('تلوين'), selected: !_drawMode, onSelected: (_) => setState(() => _drawMode = false)),
-          ChoiceChip(label: const Text('رسم حر'), selected: _drawMode, onSelected: (_) => setState(() => _drawMode = true)),
-          ChoiceChip(label: const Text('ممحاة'), selected: _erasing, onSelected: (_) => setState(() => _erasing = true)),
+          ChoiceChip(
+            label: const Text('تلوين'),
+            selected: !_drawMode && !_erasing,
+            onSelected: (_) => setState(() {
+              _drawMode = false;
+              _erasing = false;
+            }),
+          ),
+          ChoiceChip(
+            label: const Text('رسم حر'),
+            selected: _drawMode && !_erasing,
+            onSelected: (_) => setState(() {
+              _drawMode = true;
+              _erasing = false;
+            }),
+          ),
+          ChoiceChip(
+            label: const Text('ممحاة'),
+            selected: _erasing,
+            onSelected: (_) => setState(() {
+              _erasing = true;
+              _drawMode = false;
+            }),
+          ),
           if (_drawMode) ...[
             const Text('القلم'),
             SizedBox(width: 100, child: Slider(value: _brushWidth, min: 2, max: 24, onChanged: (v) => setState(() => _brushWidth = v))),

@@ -12,6 +12,7 @@ class BedtimeStory {
     this.coverVisual = '',
     this.closingVisual = '',
     this.moral = '',
+    this.heroLabel = '',
     required this.createdAt,
   });
 
@@ -32,6 +33,9 @@ class BedtimeStory {
   /// Closing/moral page cue in English.
   final String closingVisual;
   final String moral;
+
+  /// Optional display label of the hero child(ren) starring in this story.
+  final String heroLabel;
   final DateTime createdAt;
 
   String get fullText => [
@@ -57,6 +61,7 @@ class BedtimeStory {
     'coverVisual': coverVisual,
     'closingVisual': closingVisual,
     'moral': moral,
+    if (heroLabel.isNotEmpty) 'heroLabel': heroLabel,
     'createdAt': createdAt.toIso8601String(),
   };
 
@@ -76,6 +81,7 @@ class BedtimeStory {
     coverVisual: j['coverVisual'] as String? ?? '',
     closingVisual: j['closingVisual'] as String? ?? '',
     moral: j['moral'] as String? ?? '',
+    heroLabel: j['heroLabel'] as String? ?? '',
     createdAt: DateTime.tryParse(j['createdAt'] as String? ?? '') ?? DateTime.now(),
   );
 }

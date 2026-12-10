@@ -66,4 +66,11 @@ abstract final class StorageKeys {
   static const prophetStoryStars = 'prophetStoryStars';
   static const lunchFavorites = 'lunch_favorites';
   static const lunchDays = 'lunch_days';
+  static const parentStoryVoices = 'parent_story_voices';
+  static const kidPet = 'kid_pet';
+  static const scavengerScore = 'scavenger_score';
+  static const kidArt = 'kid_art';
+  static const duaProgress = 'dua_progress';
+  static const duaVoices = 'dua_voices';
+  static const biometricUnlock = 'biometric_unlock';
 }
