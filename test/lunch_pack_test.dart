@@ -3,12 +3,12 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:home_helper/core/dates.dart';
+import 'package:home_helper/core/utils/dates.dart';
 import 'package:home_helper/core/storage/storage.dart';
-import 'package:home_helper/features/meals/logic/lunch_days.dart';
+import 'package:home_helper/features/lunch_box/logic/lunch_days.dart';
 import 'package:home_helper/core/ui/app_icons.dart';
-import 'package:home_helper/features/meals/ui/lunch_pack_art.dart';
-import 'package:home_helper/features/meals/ui/lunch_pack_screen.dart';
+import 'package:home_helper/features/lunch_box/ui/lunch_pack_art.dart';
+import 'package:home_helper/features/lunch_box/ui/lunch_pack_screen.dart';
 
 void main() {
   test('Arabic layout keeps the vegetable corner on the start side', () {

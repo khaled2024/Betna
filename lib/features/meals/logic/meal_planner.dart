@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 import '../data/meal.dart';
 
 const recentDays = 14;

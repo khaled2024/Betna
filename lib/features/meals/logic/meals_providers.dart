@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/storage/storage.dart';
 import '../../../core/widgets/home_screen_widget.dart';
 import '../data/meal.dart';

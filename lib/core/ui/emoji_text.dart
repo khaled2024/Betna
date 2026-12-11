@@ -27,17 +27,21 @@ class EmojiText extends StatelessWidget {
     var last = 0;
     for (final m in _emojiPattern.allMatches(text)) {
       if (m.start > last) spans.add(TextSpan(text: text.substring(last, m.start)));
-      spans.add(
-        WidgetSpan(
-          alignment: PlaceholderAlignment.middle,
-          child: SvgPicture.asset(
-            EmojiIcon.assetFor(m[0]!),
-            width: size,
-            height: size,
-            errorBuilder: (_, _, _) => const SizedBox.shrink(),
+      final emoji = m[0]!;
+      final resolved = EmojiIcon.resolveAssetIfKnown(emoji);
+      if (resolved != '') {
+        spans.add(
+          WidgetSpan(
+            alignment: PlaceholderAlignment.middle,
+            child: SvgPicture.asset(
+              resolved ?? EmojiIcon.assetFor(emoji),
+              width: size,
+              height: size,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
           ),
-        ),
-      );
+        );
+      }
       last = m.end;
     }
     if (last < text.length) spans.add(TextSpan(text: text.substring(last)));

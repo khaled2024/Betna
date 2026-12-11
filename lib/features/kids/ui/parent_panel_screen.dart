@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/app_toast.dart';
 import '../../../core/ui/ios_dialogs.dart';
@@ -12,9 +12,10 @@ import '../../../core/ui/fancy.dart';
 import '../../../core/ui/ios_page.dart';
 import '../../../core/ui/motion.dart';
 import '../data/kid_models.dart';
-import '../gallery/kid_art_gallery_screen.dart';
-import '../gallery/kid_art_store.dart';
+import '../../coloring/ui/kid_art_gallery_screen.dart';
+import '../../coloring/logic/kid_art_store.dart';
 import '../logic/kids_providers.dart';
+import 'parent_videos_library_screen.dart';
 import 'pin_dialog.dart';
 import 'video_search_screen.dart';
 import 'watch_history_screen.dart';
@@ -391,16 +392,27 @@ class ParentPanelScreen extends ConsumerWidget {
                   CupertinoListTile.notched(
                     leading: ClipRRect(
                       borderRadius: BorderRadius.circular(6),
-                      child: CachedImage(
-                        v.thumbnailUrl,
-                        width: 40,
-                        height: 30,
-                        fit: BoxFit.cover,
-                        errorBuilder: (_, _, _) => const Icon(
-                          AppIcons.video,
-                          color: CupertinoColors.systemGrey,
-                        ),
-                      ),
+                      child: v.thumbnailUrl.isNotEmpty
+                          ? CachedImage(
+                              v.thumbnailUrl,
+                              width: 40,
+                              height: 30,
+                              fit: BoxFit.cover,
+                              errorBuilder: (_, _, _) => const Icon(
+                                AppIcons.video,
+                                color: CupertinoColors.systemGrey,
+                              ),
+                            )
+                          : Container(
+                              width: 40,
+                              height: 30,
+                              color: v.source.color.withValues(alpha: 0.16),
+                              alignment: Alignment.center,
+                              child: Text(
+                                v.source.emoji,
+                                style: const TextStyle(fontSize: 16),
+                              ),
+                            ),
                     ),
                     title: Text(
                       v.title,
@@ -418,12 +430,55 @@ class ParentPanelScreen extends ConsumerWidget {
             ),
           ),
         SliverPadding(
-          padding: const EdgeInsets.fromLTRB(36, 8, 36, 8),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
           sliver: SliverToBoxAdapter(
-            child: IosSectionHeader(
-              videos.isEmpty
-                  ? copy.videosSection
-                  : copy.videosReorderHint(videos.length),
+            child: Row(
+              children: [
+                Expanded(
+                  child: IosSectionHeader(
+                    videos.isEmpty
+                        ? copy.videosSection
+                        : copy.t(
+                            'الفيديوهات (${videos.length})',
+                            'Videos (${videos.length})',
+                          ),
+                  ),
+                ),
+                if (videos.isNotEmpty)
+                  GestureDetector(
+                    onTap: () => Navigator.push(
+                      context,
+                      CupertinoPageRoute(
+                        builder: (_) => const ParentVideosLibraryScreen(),
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: kidAccent.withValues(alpha: 0.14),
+                        borderRadius: BorderRadius.circular(99),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(AppIcons.search, size: 14, color: kidAccent),
+                          const SizedBox(width: 5),
+                          Text(
+                            copy.t('عرض وبحث الكل', 'Manage All'),
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w800,
+                              color: kidAccent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -435,11 +490,11 @@ class ParentPanelScreen extends ConsumerWidget {
               message: copy.searchYoutube,
             ),
           )
-        else
+        else ...[
           SliverPadding(
             padding: const EdgeInsets.symmetric(horizontal: 16),
             sliver: SliverReorderableList(
-              itemCount: videos.length,
+              itemCount: videos.length > 5 ? 5 : videos.length,
               onReorderStart: (_) => HapticFeedback.mediumImpact(),
               onReorderItem: ref.read(kidVideosProvider.notifier).reorder,
               itemBuilder: (context, i) => _VideoTile(
@@ -449,6 +504,56 @@ class ParentPanelScreen extends ConsumerWidget {
               ),
             ),
           ),
+          if (videos.length > 5)
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                child: Material(
+                  color: cardColorOf(context),
+                  borderRadius: BorderRadius.circular(16),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
+                    onTap: () => Navigator.push(
+                      context,
+                      CupertinoPageRoute(
+                        builder: (_) => const ParentVideosLibraryScreen(),
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 14,
+                      ),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: kidAccent.withValues(alpha: 0.28),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Text('🎬', style: TextStyle(fontSize: 17)),
+                          const SizedBox(width: 8),
+                          Text(
+                            copy.t(
+                              'عرض كل الفيديوهات (${videos.length}) · بحث وفلترة وحذف جماعي',
+                              'View all ${videos.length} videos · Search, filter & bulk edit',
+                            ),
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w800,
+                              color: kidAccent,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ],
     );
   }
@@ -537,14 +642,14 @@ class _WeekChart extends ConsumerWidget {
                       ),
                     ),
                   ),
-              ],
+                ],
+              ),
             ),
-          ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
+    }
   }
-}
 
 class _VideoTile extends ConsumerWidget {
   const _VideoTile({super.key, required this.index, required this.video});
@@ -594,17 +699,15 @@ class _VideoTile extends ConsumerWidget {
                   SizedBox(
                     width: video.isShort ? 64 : 112,
                     height: video.isShort ? 96 : 68,
-                    child: CachedImage(
-                      video.thumbnailUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => ColoredBox(
-                        color: pageBgOf(context),
-                        child: Icon(
-                          AppIcons.video,
-                          color: CupertinoColors.systemGrey,
-                        ),
-                      ),
-                    ),
+                    child: video.thumbnailUrl.isNotEmpty
+                        ? CachedImage(
+                            video.thumbnailUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => _LocalThumbFallback(
+                              video: video,
+                            ),
+                          )
+                        : _LocalThumbFallback(video: video),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -625,26 +728,50 @@ class _VideoTile extends ConsumerWidget {
                           spacing: 6,
                           runSpacing: 4,
                           children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: kidAccent.withValues(
-                                  alpha: video.isShort ? 0.18 : 0.12,
+                            if (!video.isYoutube)
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
                                 ),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: Text(
-                                video.isShort ? copy.reelBadge : copy.videoBadge,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                  color: kidAccent,
+                                decoration: BoxDecoration(
+                                  color: video.source.color.withValues(
+                                    alpha: 0.14,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  '${video.source.emoji} ${video.source.label(arabic: copy.isArabic)}',
+                                  style: TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: video.source.color,
+                                  ),
+                                ),
+                              )
+                            else
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: kidAccent.withValues(
+                                    alpha: video.isShort ? 0.18 : 0.12,
+                                  ),
+                                  borderRadius: BorderRadius.circular(8),
+                                ),
+                                child: Text(
+                                  video.isShort
+                                      ? copy.reelBadge
+                                      : copy.videoBadge,
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w600,
+                                    color: kidAccent,
+                                  ),
                                 ),
                               ),
-                            ),
                             GestureDetector(
                               onTap: () => _pickVideoCategory(context, ref, video),
                               child: Container(
@@ -672,7 +799,31 @@ class _VideoTile extends ConsumerWidget {
                       ],
                     ),
                   ),
-                  DownloadButton(video: video, size: 32),
+                  if (video.isYoutube)
+                    DownloadButton(video: video, size: 32)
+                  else if (video.isLocal)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      child: Tooltip(
+                        message: copy.t('جاهز أوفلاين', 'Offline ready'),
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: successColor.withValues(alpha: 0.14),
+                            shape: BoxShape.circle,
+                          ),
+                          alignment: Alignment.center,
+                          child: Icon(
+                            AppIcons.check,
+                            size: 16,
+                            color: successColor,
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    const SizedBox(width: 8),
                   const Icon(
                     AppIcons.dragHandle,
                     color: CupertinoColors.systemGrey2,
@@ -862,10 +1013,8 @@ Future<void> _openCopyVideosSheet(BuildContext context, WidgetRef ref) async {
     for (var i = 0; i < kids.length; i++)
       if (i != active) i,
   ];
-  await showModalBottomSheet<void>(
+  await showAppBottomSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) => _CopyVideosSheet(
       otherSlots: otherSlots,
@@ -946,24 +1095,12 @@ class _CopyVideosSheetState extends ConsumerState<_CopyVideosSheet> {
 
     return Container(
       height: MediaQuery.sizeOf(context).height * 0.78,
-      decoration: BoxDecoration(
-        color: pageBgOf(context),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
+      decoration: sheetCardDecorationOf(context, background: pageBgOf(context)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 10),
-          Center(
-            child: Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: hairlineOf(context),
-                borderRadius: BorderRadius.circular(99),
-              ),
-            ),
-          ),
+          const AppSheetDragHandle(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Row(
@@ -1149,6 +1286,37 @@ class _CopyVideosSheetState extends ConsumerState<_CopyVideosSheet> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _LocalThumbFallback extends StatelessWidget {
+  const _LocalThumbFallback({required this.video});
+
+  final KidVideo video;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = video.isTiktok
+        ? const [Color(0xFF151822), Color(0xFF2D1936)]
+        : [
+            video.category.color.withValues(alpha: 0.85),
+            video.category.color.withValues(alpha: 0.55),
+          ];
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: colors,
+        ),
+      ),
+      child: Center(
+        child: Text(
+          video.isTiktok ? '🎵' : (video.isLocal ? '📱' : '🎬'),
+          style: const TextStyle(fontSize: 24),
+        ),
       ),
     );
   }

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../profiles/logic/profiles_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
@@ -12,7 +14,8 @@ import '../logic/games_provider.dart';
 import 'game_toast.dart';
 import 'kids_play_frame.dart';
 
-/// Tap the pile that has more pictures. Offline, no voice.
+/// Orchard VS Battle Arena: two 3D tactile baskets with a glowing VS medallion,
+/// wrong-tap shake, and live combo streaks.
 class MoreGameScreen extends ConsumerStatefulWidget {
   const MoreGameScreen({super.key, required this.level, this.seed});
 
@@ -27,12 +30,21 @@ class _MoreGameScreenState extends ConsumerState<MoreGameScreen> {
   late MorePuzzle _puzzle;
   var _salt = 0;
   var _solved = 0;
+  var _streak = 0;
   var _won = false;
+  int? _wrongSide;
+  Timer? _wrongReset;
 
   @override
   void initState() {
     super.initState();
     _puzzle = _deal();
+  }
+
+  @override
+  void dispose() {
+    _wrongReset?.cancel();
+    super.dispose();
   }
 
   int get _level {
@@ -54,13 +66,25 @@ class _MoreGameScreenState extends ConsumerState<MoreGameScreen> {
     final copy = ref.read(appCopyProvider);
     if (side != _puzzle.answer) {
       HapticFeedback.lightImpact();
+      _wrongReset?.cancel();
+      setState(() {
+        _streak = 0;
+        _wrongSide = side;
+      });
+      _wrongReset = Timer(const Duration(milliseconds: 420), () {
+        if (mounted) setState(() => _wrongSide = null);
+      });
       showGameToast(context, emoji: _puzzle.emoji, message: copy.gameTryAgain);
       return;
     }
     HapticFeedback.mediumImpact();
+    _wrongReset?.cancel();
+    final nextStreak = _streak + 1;
     if (_solved + 1 >= moreRoundsToClear) {
       setState(() {
         _solved++;
+        _streak = nextStreak;
+        _wrongSide = null;
         _won = true;
       });
       showGameToast(context, emoji: '🎉', message: copy.memoryWinTitle);
@@ -70,15 +94,20 @@ class _MoreGameScreenState extends ConsumerState<MoreGameScreen> {
     showGameToast(context, emoji: _puzzle.emoji, message: copy.gameCorrect);
     setState(() {
       _solved++;
+      _streak = nextStreak;
+      _wrongSide = null;
       _salt++;
       _puzzle = _deal();
     });
   }
 
   void _again() {
+    _wrongReset?.cancel();
     setState(() {
       _won = false;
       _solved = 0;
+      _streak = 0;
+      _wrongSide = null;
       _salt++;
       _puzzle = _deal();
     });
@@ -89,52 +118,113 @@ class _MoreGameScreenState extends ConsumerState<MoreGameScreen> {
     final copy = ref.watch(appCopyProvider);
     final accent = ref.watch(kidAccentProvider);
     final last = _level >= moreMinGap.length - 1;
+    const mint = Color(0xFF2E9E76);
 
     return KidsPlayFrame(
       title: '${copy.moreGameTitle} · ${copy.memoryLevelName(_level)}',
+      world: GameWorld.orchard,
       child: Column(
         children: [
-          KidsRoundDots(
-            filled: _solved,
-            total: moreRoundsToClear,
-            color: const Color(0xFF3AAA8A),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              KidsRoundDots(
+                filled: _solved,
+                total: moreRoundsToClear,
+                color: mint,
+              ),
+              if (_streak >= 2) ...[
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: ArcadeStreakBadge(streak: _streak),
+                ),
+              ],
+            ],
           ),
-          Text(
-            copy.moreGamePrompt,
-            style: const TextStyle(
-              color: Color(0xFF3D3550),
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
+          ArcadePromptPill(
+            emoji: '🧺',
+            text: copy.moreGamePrompt,
+            accent: mint,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
-                final width = min(constraints.maxWidth - 32, 720.0);
-                final height = min(constraints.maxHeight - 16, 460.0);
+                final width = min(constraints.maxWidth - 28, 720.0);
+                final height = min(constraints.maxHeight - 18, 440.0);
                 return Center(
                   child: SizedBox(
                     width: width,
                     height: height < 120 ? constraints.maxHeight : height,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                    child: Stack(
+                      alignment: Alignment.center,
                       children: [
-                        Expanded(
-                          child: _Pile(
-                            key: ValueKey('more-left-$_salt'),
-                            emoji: _puzzle.emoji,
-                            count: _puzzle.left,
-                            onTap: _won ? null : () => _tap(0),
-                          ),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: _Pile(
+                                key: ValueKey('more-left-$_salt'),
+                                emoji: _puzzle.emoji,
+                                count: _puzzle.left,
+                                accent: const Color(0xFF2E9E76),
+                                state: _wrongSide == 0
+                                    ? ArcadeTileState.wrong
+                                    : (_won && _puzzle.answer == 0)
+                                    ? ArcadeTileState.correct
+                                    : ArcadeTileState.idle,
+                                onTap: _won ? null : () => _tap(0),
+                              ),
+                            ),
+                            const SizedBox(width: 14),
+                            Expanded(
+                              child: _Pile(
+                                key: ValueKey('more-right-$_salt'),
+                                emoji: _puzzle.emoji,
+                                count: _puzzle.right,
+                                accent: const Color(0xFF3E8ED0),
+                                state: _wrongSide == 1
+                                    ? ArcadeTileState.wrong
+                                    : (_won && _puzzle.answer == 1)
+                                    ? ArcadeTileState.correct
+                                    : ArcadeTileState.idle,
+                                onTap: _won ? null : () => _tap(1),
+                              ),
+                            ),
+                          ],
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: _Pile(
-                            key: ValueKey('more-right-$_salt'),
-                            emoji: _puzzle.emoji,
-                            count: _puzzle.right,
-                            onTap: _won ? null : () => _tap(1),
+                        // Glowing central VS medallion
+                        IgnorePointer(
+                          child: Container(
+                            width: 44,
+                            height: 44,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFFFFD54F), Color(0xFFFF8F00)],
+                              ),
+                              border: Border.all(color: Colors.white, width: 3),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x40FF8F00),
+                                  blurRadius: 14,
+                                  offset: Offset(0, 4),
+                                ),
+                              ],
+                            ),
+                            alignment: Alignment.center,
+                            child: const Text(
+                              'VS',
+                              style: TextStyle(
+                                fontFamily: appFont,
+                                color: Colors.white,
+                                fontSize: 13.5,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -168,60 +258,44 @@ class _Pile extends StatelessWidget {
     super.key,
     required this.emoji,
     required this.count,
+    required this.accent,
+    required this.state,
     required this.onTap,
   });
 
   final String emoji;
   final int count;
+  final Color accent;
+  final ArcadeTileState state;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Pressable(
+    return ArcadeTile3D(
+      accent: accent,
+      state: state,
+      radius: 30,
+      padding: const EdgeInsets.all(14),
       onTap: onTap,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.white, Color(0xFFE7F8F1)],
-          ),
-          borderRadius: BorderRadius.circular(32),
-          border: Border.all(color: const Color(0xFFB7E6D4), width: 3),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x182A1E3C),
-              blurRadius: 14,
-              offset: Offset(0, 8),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final rows = count <= 3 ? 1 : 2;
+          final byWidth = constraints.maxWidth / (count <= 2 ? 2 : 3);
+          final byHeight = constraints.maxHeight / rows;
+          var size = min(byWidth, byHeight) - 8;
+          if (size < 24) size = 24;
+          if (size > 62) size = 62;
+          return Center(
+            child: Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (var i = 0; i < count; i++) EmojiIcon(emoji, size: size),
+              ],
             ),
-          ],
-        ),
-        child: SizedBox.expand(
-          child: Padding(
-            padding: const EdgeInsets.all(12),
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final rows = count <= 3 ? 1 : 2;
-                final byWidth = constraints.maxWidth / (count <= 2 ? 2 : 3);
-                final byHeight = constraints.maxHeight / rows;
-                var size = min(byWidth, byHeight) - 8;
-                if (size < 24) size = 24;
-                if (size > 64) size = 64;
-                return Center(
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 6,
-                    runSpacing: 6,
-                    children: [
-                      for (var i = 0; i < count; i++)
-                        EmojiIcon(emoji, size: size),
-                    ],
-                  ),
-                );
-              },
-            ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

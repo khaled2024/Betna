@@ -53,55 +53,36 @@ class _StarsScreenState extends ConsumerState<StarsScreen> {
 
   Future<void> _addBehavior() async {
     final copy = ref.read(appCopyProvider);
-    final label = TextEditingController();
-    final emoji = TextEditingController(text: '⭐');
-    final ok = await showCupertinoDialog<bool>(
-      context: context,
-      builder: (ctx) => CupertinoAlertDialog(
-        title: Text(copy.t('سبب جديد للنجمة', 'New star reason')),
-        content: Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Column(
-            children: [
-              CupertinoTextField(
-                controller: label,
-                autofocus: true,
-                placeholder: copy.g(
-                  'مثلًا: لبست لوحدها',
-                  'مثلًا: لبس لوحده',
-                  'e.g. got dressed alone',
-                ),
-              ),
-              const SizedBox(height: 8),
-              CupertinoTextField(
-                controller: emoji,
-                placeholder: copy.t('إيموجي', 'Emoji'),
-                textAlign: TextAlign.center,
-              ),
-            ],
+    final values = await showAppFieldsDialog(
+      context,
+      title: copy.t('سبب جديد للنجمة', 'New star reason'),
+      emoji: '⭐',
+      confirm: copy.add,
+      cancel: copy.cancel,
+      fields: [
+        AppFieldSpec(
+          autofocus: true,
+          placeholder: copy.g(
+            'مثلًا: لبست لوحدها',
+            'مثلًا: لبس لوحده',
+            'e.g. got dressed alone',
           ),
         ),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(copy.cancel),
-          ),
-          CupertinoDialogAction(
-            isDefaultAction: true,
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(copy.add),
-          ),
-        ],
-      ),
+        AppFieldSpec(
+          initialValue: '⭐',
+          placeholder: copy.t('إيموجي', 'Emoji'),
+          textAlign: TextAlign.center,
+        ),
+      ],
     );
-    final text = label.text.trim();
-    if (ok == true && text.isNotEmpty) {
+    if (values == null) return;
+    final text = values[0].trim();
+    final chosenEmoji = values[1].trim();
+    if (text.isNotEmpty) {
       await _stars.addBehavior(
-        StarBehavior(emoji.text.trim().isEmpty ? '⭐' : emoji.text.trim(), text),
+        StarBehavior(chosenEmoji.isEmpty ? '⭐' : chosenEmoji, text),
       );
     }
-    label.dispose();
-    emoji.dispose();
   }
 
   Future<void> _removeBehavior(StarBehavior b) async {

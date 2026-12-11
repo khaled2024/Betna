@@ -6,11 +6,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/api/api_keys.dart';
 import '../../../../core/storage/storage.dart';
 import '../../../../core/ui/fancy.dart';
 import '../../../../core/ui/motion.dart';
-import '../../../../core/ui/speak.dart';
+import '../../../../core/audio/speak.dart';
 import '../../../profiles/data/profile.dart';
 import '../../../profiles/logic/profiles_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
@@ -179,9 +180,12 @@ class _ScavengerGameScreenState extends ConsumerState<ScavengerGameScreen> {
     final copy = ref.watch(appCopyProvider);
     final ar = copy.isArabic;
     final m = _mission;
+    final dark = isDarkOf(context);
+    final mInk = dark ? Color.lerp(m.ink, Colors.white, 0.5)! : m.ink;
 
     return KidsPlayFrame(
       title: copy.t('مستكشف الكاميرا', 'Camera Hunt'),
+      world: GameWorld.safari,
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(18, 6, 18, 30),
         child: Column(
@@ -190,28 +194,36 @@ class _ScavengerGameScreenState extends ConsumerState<ScavengerGameScreen> {
             // Score strip
             Row(
               children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFFFF3CC),
-                    borderRadius: BorderRadius.circular(99),
-                  ),
-                  child: Text(
-                    '⭐ ${copy.t('مهمات ناجحة', 'Found')}: $_solvedCount',
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF946100),
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      color: dark
+                          ? const Color(0x33F59E0B)
+                          : const Color(0xFFFFF3CC),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      '⭐ ${copy.t('مهمات ناجحة', 'Found')}: $_solvedCount',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 13.5,
+                        fontWeight: FontWeight.w900,
+                        color: dark
+                            ? const Color(0xFFFFD166)
+                            : const Color(0xFF946100),
+                      ),
                     ),
                   ),
                 ),
-                const Spacer(),
+                const SizedBox(width: 8),
                 TextButton.icon(
                   onPressed: _checking ? null : _nextMission,
-                  icon: const Icon(Icons.refresh_rounded, size: 20),
+                  icon: const Icon(Icons.refresh_rounded, size: 19),
                   label: Text(
                     copy.t('تحدي تاني', 'New mission'),
                     style: const TextStyle(fontWeight: FontWeight.w800),
@@ -225,15 +237,59 @@ class _ScavengerGameScreenState extends ConsumerState<ScavengerGameScreen> {
             Container(
               padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
               decoration: BoxDecoration(
-                color: m.wash,
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: dark
+                      ? [
+                          Color.lerp(const Color(0xFF282238), m.ink, 0.28)!,
+                          Color.lerp(const Color(0xFF1D1829), m.ink, 0.16)!,
+                        ]
+                      : [Colors.white, m.wash],
+                ),
                 borderRadius: BorderRadius.circular(30),
                 border: Border.all(
-                  color: m.ink.withValues(alpha: 0.25),
-                  width: 2,
+                  color: mInk.withValues(alpha: dark ? 0.48 : 0.3),
+                  width: 2.4,
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: dark
+                        ? const Color(0xFF120E1D)
+                        : mInk.withValues(alpha: 0.22),
+                    blurRadius: 0,
+                    offset: const Offset(0, 6),
+                  ),
+                  BoxShadow(
+                    color: dark
+                        ? const Color(0x40000000)
+                        : mInk.withValues(alpha: 0.14),
+                    blurRadius: 18,
+                    offset: const Offset(0, 12),
+                  ),
+                ],
               ),
               child: Column(
                 children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: mInk.withValues(alpha: dark ? 0.22 : 0.12),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      copy.t('🧭 مهمة الاستكشاف', '🧭 Explorer Quest'),
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w900,
+                        color: mInk,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
                   FloatingMotion(
                     distance: 5,
                     child: Text(m.emoji, style: const TextStyle(fontSize: 64)),
@@ -245,15 +301,15 @@ class _ScavengerGameScreenState extends ConsumerState<ScavengerGameScreen> {
                     style: TextStyle(
                       fontSize: 22,
                       fontWeight: FontWeight.w900,
-                      color: m.ink,
+                      color: mInk,
                       height: 1.35,
                     ),
                   ),
                   const SizedBox(height: 12),
                   OutlinedButton.icon(
                     style: OutlinedButton.styleFrom(
-                      foregroundColor: m.ink,
-                      side: BorderSide(color: m.ink.withValues(alpha: 0.4)),
+                      foregroundColor: mInk,
+                      side: BorderSide(color: mInk.withValues(alpha: 0.45)),
                       shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(99),
                       ),
@@ -277,7 +333,7 @@ class _ScavengerGameScreenState extends ConsumerState<ScavengerGameScreen> {
                 borderRadius: BorderRadius.circular(24),
                 child: AspectRatio(
                   aspectRatio: 4 / 3,
-                  child: Image.file(_photo!, fit: BoxFit.cover),
+                  child: Image.file(_photo!, fit: BoxFit.cover, cacheWidth: 800),
                 ),
               ),
               const SizedBox(height: 14),
@@ -287,7 +343,7 @@ class _ScavengerGameScreenState extends ConsumerState<ScavengerGameScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: cardColorOf(context),
                   borderRadius: BorderRadius.circular(24),
                 ),
                 child: Column(
@@ -302,10 +358,10 @@ class _ScavengerGameScreenState extends ConsumerState<ScavengerGameScreen> {
                         'ببص على صورتك الجميلة...',
                         'Looking at your awesome photo...',
                       ),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w800,
-                        color: Color(0xFF2B2840),
+                        color: inkOf(context),
                       ),
                     ),
                   ],
@@ -318,8 +374,12 @@ class _ScavengerGameScreenState extends ConsumerState<ScavengerGameScreen> {
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
                     color: _result!.matched
-                        ? const Color(0xFFDCFCE7)
-                        : const Color(0xFFFFF3CD),
+                        ? (dark
+                              ? const Color(0xFF163226)
+                              : const Color(0xFFDCFCE7))
+                        : (dark
+                              ? const Color(0xFF332614)
+                              : const Color(0xFFFFF3CD)),
                     borderRadius: BorderRadius.circular(24),
                     border: Border.all(
                       color: _result!.matched
@@ -342,8 +402,12 @@ class _ScavengerGameScreenState extends ConsumerState<ScavengerGameScreen> {
                           fontSize: 18,
                           fontWeight: FontWeight.w900,
                           color: _result!.matched
-                              ? const Color(0xFF145C3B)
-                              : const Color(0xFF6B4300),
+                              ? (dark
+                                    ? const Color(0xFF8CE0B4)
+                                    : const Color(0xFF145C3B))
+                              : (dark
+                                    ? const Color(0xFFFFD166)
+                                    : const Color(0xFF6B4300)),
                           height: 1.4,
                         ),
                       ),
@@ -355,10 +419,12 @@ class _ScavengerGameScreenState extends ConsumerState<ScavengerGameScreen> {
                             'You earned a star + a treat for your buddy! 🐾',
                           ),
                           textAlign: TextAlign.center,
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,
-                            color: Color(0xFF1E7A4E),
+                            color: dark
+                                ? const Color(0xFF6EE7B7)
+                                : const Color(0xFF1E7A4E),
                           ),
                         ),
                       ],

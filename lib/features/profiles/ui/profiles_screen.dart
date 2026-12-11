@@ -4,8 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
+import '../../../core/storage/storage.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/motion.dart';
+import '../../../core/ui/spotlight_tour.dart';
 import '../../kids/ui/kids_entry.dart';
 import '../../mom/ui/mom_shell.dart';
 import '../../settings/logic/app_language_provider.dart';
@@ -15,11 +17,87 @@ import '../logic/profiles_provider.dart';
 import 'avatar_picker_sheet.dart';
 import 'avatar_view.dart';
 
-class ProfilesScreen extends ConsumerWidget {
+class ProfilesScreen extends ConsumerStatefulWidget {
   const ProfilesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ProfilesScreen> createState() => _ProfilesScreenState();
+}
+
+class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
+  final _parentCardKey = GlobalKey();
+  final _firstKidKey = GlobalKey();
+  final _addKidKey = GlobalKey();
+  final _settingsKey = GlobalKey();
+  bool _tourQueued = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _maybeScheduleTour();
+  }
+
+  void _maybeScheduleTour() {
+    if (_tourQueued || !Storage.isReady) return;
+    if (Storage.read(StorageKeys.spotlightProfilesDone) == true) return;
+    _tourQueued = true;
+    Future.delayed(const Duration(milliseconds: 650), () {
+      if (!mounted) return;
+      final copy = ref.read(appCopyProvider);
+      final ar = copy.isArabic;
+      showSpotlightTour(
+        context,
+        arabic: ar,
+        accent: brandOf(context),
+        steps: [
+          SpotlightStep(
+            targetKey: _parentCardKey,
+            emoji: '🏡',
+            title: ar ? 'مساحة الأهل' : 'Parent Space',
+            body: ar
+                ? 'من هنا ماما وبابا يدخلوا لتنظيم وجبات الأسبوع، علبة السناك، صحة العيلة، وإدارة فيديوهات الأطفال.'
+                : 'Enter here to plan weekly meals, lunchboxes, family health, and manage kids videos.',
+            radius: 28,
+          ),
+          SpotlightStep(
+            targetKey: _firstKidKey,
+            emoji: '✨',
+            title: ar ? 'ركن الأطفال الآمن' : 'Safe Kids Corner',
+            body: ar
+                ? 'كل طفل ليه عالمه الخاص: فيديوهات مختارة، ألعاب أوفلاين، تلوين، وضوء وأذكار، وحيوان أليف!'
+                : 'Each child gets their own safe world: curated videos, offline games, coloring, Wudu & Duas, and a pet!',
+            radius: 26,
+          ),
+          SpotlightStep(
+            targetKey: _addKidKey,
+            emoji: '➕',
+            title: ar ? 'إضافة طفل جديد' : 'Add Another Child',
+            body: ar
+                ? 'تقدر تضيف طفل تاني بضغطة واحدة، ولكل طفل فيديوهاته ونجومه وحيوانه المستقل.'
+                : 'Add another child in one tap — each keeps separate videos, stars, and pet.',
+            radius: 99,
+          ),
+          SpotlightStep(
+            targetKey: _settingsKey,
+            emoji: '⚙️',
+            title: ar ? 'إعدادات التطبيق' : 'App Settings',
+            body: ar
+                ? 'غيّر اللغة (عربي/إنجليزي)، الوضع الليلي، وشخصية التطبيق من هنا.'
+                : 'Switch language, dark mode, and app persona from here.',
+            radius: 16,
+          ),
+        ],
+        onDone: () {
+          if (Storage.isReady) {
+            Storage.write(StorageKeys.spotlightProfilesDone, true);
+          }
+        },
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final profiles = ref.watch(profilesProvider);
     final kids = ref.watch(kidProfilesProvider);
     final activeChild = ref.watch(activeChildIndexProvider);
@@ -85,9 +163,10 @@ class ProfilesScreen extends ConsumerWidget {
               child: LayoutBuilder(
                 builder: (context, constraints) {
                   final wide = constraints.maxWidth >= 600;
-                  final crossAxisCount = kids.length == 1
-                      ? 1
-                      : (wide && kids.length >= 3 ? 3 : 2);
+                  final totalTiles = kids.length < maxKidProfiles
+                      ? kids.length + 1
+                      : kids.length;
+                  final crossAxisCount = wide && totalTiles >= 3 ? 3 : 2;
 
                   return CustomScrollView(
                     physics: const BouncingScrollPhysics(
@@ -150,6 +229,7 @@ class ProfilesScreen extends ConsumerWidget {
                                 ),
                                 const SizedBox(width: 12),
                                 _HeaderIconButton(
+                                  key: _settingsKey,
                                   icon: AppIcons.settings,
                                   onTap: () => openAppSettings(context),
                                 ),
@@ -159,71 +239,11 @@ class ProfilesScreen extends ConsumerWidget {
                         ),
                       ),
 
-                      // Kids section label
+                      // 1. Parent section FIRST at the top
                       SliverPadding(
                         padding: EdgeInsets.fromLTRB(
                           wide ? 28 : 22,
-                          18,
-                          wide ? 28 : 22,
-                          10,
-                        ),
-                        sliver: SliverToBoxAdapter(
-                          child: _SectionPill(
-                            emoji: '✨',
-                            label: copy.t('ركن الأطفال', 'Kids Corner'),
-                            color: inkOf(context),
-                          ),
-                        ),
-                      ),
-
-                      // Kids 2-column expressive grid
-                      SliverPadding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: wide ? 28 : 20,
-                        ),
-                        sliver: SliverGrid(
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: crossAxisCount,
-                                mainAxisSpacing: 14,
-                                crossAxisSpacing: 14,
-                                childAspectRatio: kids.length == 1
-                                    ? 1.55
-                                    : (wide ? 0.95 : 0.84),
-                              ),
-                          delegate: SliverChildBuilderDelegate((context, slot) {
-                            final kid = kids[slot];
-                            return EntranceAnimation(
-                              index: slot + 1,
-                              child: _KidProfileTile(
-                                profile: kid,
-                                color: kid.accent,
-                                subtitle: copy.kidProfileSubtitle,
-                                selected: slot == activeChild,
-                                activeLabel: slot == activeChild
-                                    ? nowLabel
-                                    : null,
-                                childSlot: slot,
-                                floatDelay: Duration(milliseconds: slot * 350),
-                                onTap: () async {
-                                  HapticFeedback.selectionClick();
-                                  await ref
-                                      .read(profilesProvider.notifier)
-                                      .setActiveChild(slot);
-                                  if (!context.mounted) return;
-                                  await openKidsCorner(context, ref);
-                                },
-                              ),
-                            );
-                          }, childCount: kids.length),
-                        ),
-                      ),
-
-                      // Parent section label
-                      SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          wide ? 28 : 22,
-                          24,
+                          16,
                           wide ? 28 : 22,
                           10,
                         ),
@@ -235,19 +255,15 @@ class ProfilesScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-
-                      // Mom / Parent Hero Banner Card
                       SliverPadding(
-                        padding: EdgeInsets.fromLTRB(
-                          wide ? 28 : 20,
-                          0,
-                          wide ? 28 : 20,
-                          28,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: wide ? 28 : 20,
                         ),
                         sliver: SliverToBoxAdapter(
                           child: EntranceAnimation(
-                            index: kids.length + 1,
+                            index: 1,
                             child: _ParentHeroCard(
+                              key: _parentCardKey,
                               profile: profiles[ProfileId.mom]!,
                               color: brand,
                               subtitle: copy.parentProfileSubtitle,
@@ -265,6 +281,150 @@ class ProfilesScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
+
+                      // 2. Kids section BELOW Mom, with compact (+) button in header
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          wide ? 28 : 22,
+                          24,
+                          wide ? 28 : 22,
+                          10,
+                        ),
+                        sliver: SliverToBoxAdapter(
+                          child: Row(
+                            children: [
+                              _SectionPill(
+                                emoji: '✨',
+                                label: copy.t('ركن الأطفال', 'Kids Corner'),
+                                color: inkOf(context),
+                              ),
+                              const Spacer(),
+                              if (kids.isNotEmpty &&
+                                  kids.length < maxKidProfiles)
+                                Pressable(
+                                  key: _addKidKey,
+                                  onTap: () {
+                                    HapticFeedback.selectionClick();
+                                    showAddChildSheet(context);
+                                  },
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 11,
+                                      vertical: 6,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: brand.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(99),
+                                      border: Border.all(
+                                        color: brand.withValues(alpha: 0.25),
+                                      ),
+                                    ),
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Icon(
+                                          Icons.add_rounded,
+                                          size: 16,
+                                          color: brand,
+                                        ),
+                                        const SizedBox(width: 4),
+                                        Text(
+                                          copy.t('إضافة طفل', 'Add child'),
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w800,
+                                            color: brand,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+
+                      // Kids grid OR compact single (+) bar when empty
+                      if (kids.isEmpty)
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            wide ? 28 : 20,
+                            0,
+                            wide ? 28 : 20,
+                            28,
+                          ),
+                          sliver: SliverToBoxAdapter(
+                            child: EntranceAnimation(
+                              index: 2,
+                              child: _AddFirstChildCard(
+                                key: _firstKidKey,
+                                color: brand,
+                                title: copy.t(
+                                  'أضيفي طفلك الأول',
+                                  'Add your first child',
+                                ),
+                                subtitle: copy.t(
+                                  'اضغطي هنا لإنشاء حساب لطفلك',
+                                  'Tap here to create a child profile',
+                                ),
+                                onTap: () {
+                                  HapticFeedback.selectionClick();
+                                  showAddChildSheet(context);
+                                },
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        SliverPadding(
+                          padding: EdgeInsets.fromLTRB(
+                            wide ? 28 : 20,
+                            0,
+                            wide ? 28 : 20,
+                            28,
+                          ),
+                          sliver: SliverGrid(
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: crossAxisCount,
+                                  mainAxisSpacing: 14,
+                                  crossAxisSpacing: 14,
+                                  childAspectRatio: wide ? 0.95 : 0.84,
+                                ),
+                            delegate: SliverChildBuilderDelegate((
+                              context,
+                              slot,
+                            ) {
+                              final kid = kids[slot];
+                              return EntranceAnimation(
+                                index: slot + 2,
+                                child: _KidProfileTile(
+                                  key: slot == 0 ? _firstKidKey : null,
+                                  profile: kid,
+                                  color: kid.accent,
+                                  subtitle: copy.kidProfileSubtitle,
+                                  selected: slot == activeChild,
+                                  activeLabel: slot == activeChild
+                                      ? nowLabel
+                                      : null,
+                                  childSlot: slot,
+                                  floatDelay: Duration(
+                                    milliseconds: slot * 350,
+                                  ),
+                                  onTap: () async {
+                                    HapticFeedback.selectionClick();
+                                    await ref
+                                        .read(profilesProvider.notifier)
+                                        .setActiveChild(slot);
+                                    if (!context.mounted) return;
+                                    await openKidsCorner(context, ref);
+                                  },
+                                ),
+                              );
+                            }, childCount: kids.length),
+                          ),
+                        ),
                     ],
                   );
                 },
@@ -278,7 +438,7 @@ class ProfilesScreen extends ConsumerWidget {
 }
 
 class _HeaderIconButton extends StatelessWidget {
-  const _HeaderIconButton({required this.icon, required this.onTap});
+  const _HeaderIconButton({super.key, required this.icon, required this.onTap});
 
   final IconData icon;
   final VoidCallback onTap;
@@ -335,6 +495,7 @@ class _SectionPill extends StatelessWidget {
 /// Playful, tactile character tile for each child.
 class _KidProfileTile extends StatelessWidget {
   const _KidProfileTile({
+    super.key,
     required this.profile,
     required this.color,
     required this.subtitle,
@@ -545,9 +706,96 @@ class _KidProfileTile extends StatelessWidget {
   }
 }
 
+/// Compact horizontal (+) bar shown on first launch before any children are added.
+class _AddFirstChildCard extends StatelessWidget {
+  const _AddFirstChildCard({
+    super.key,
+    required this.color,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  final Color color;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: cardColorOf(context),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(
+            color: color.withValues(alpha: 0.30),
+            width: 1.5,
+          ),
+          boxShadow: softShadowOf(context),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: brandGradientOf(context),
+                ),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.add_rounded,
+                color: Colors.white,
+                size: 26,
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w800,
+                      color: dark ? Colors.white : color,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: mutedInkOf(context),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Icon(
+              Icons.chevron_right_rounded,
+              color: color.withValues(alpha: 0.7),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Distinct horizontal banner card for Mom / Parent space.
 class _ParentHeroCard extends StatelessWidget {
   const _ParentHeroCard({
+    super.key,
     required this.profile,
     required this.color,
     required this.subtitle,

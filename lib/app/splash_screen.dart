@@ -4,14 +4,30 @@ import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:just_audio/just_audio.dart';
 
+import '../core/storage/storage.dart';
 import '../core/ui/motion.dart';
 import '../features/profiles/data/profile.dart';
 import '../features/profiles/logic/profiles_provider.dart';
 import '../features/profiles/ui/avatar_view.dart';
 import '../features/profiles/ui/profiles_screen.dart';
 import '../features/settings/logic/app_language_provider.dart';
+import '../features/settings/logic/splash_sound_provider.dart';
+import 'onboarding_screen.dart';
 import 'theme.dart';
+
+/// Morning jingle (Proposal 1: Warm Home Kalimba & Harp — 05:00 to 17:59).
+const splashMorningAudioAsset = 'assets/audio/splash/betna_morning.m4a';
+
+/// Evening jingle (Proposal 4: Cinematic Piano & Starlight — 18:00 to 04:59).
+const splashEveningAudioAsset = 'assets/audio/splash/betna_evening.m4a';
+
+/// Selects the morning or evening Betna sonic logo based on local time.
+String splashAudioAssetFor(DateTime now) =>
+    (now.hour >= 5 && now.hour < 18)
+        ? splashMorningAudioAsset
+        : splashEveningAudioAsset;
 
 /// Cinematic animated splash screen for Betna / Our Home.
 /// Features a path-drawn cozy home emblem, rising heart chimney puffs,
@@ -37,6 +53,8 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
 
   Timer? _navTimer;
   bool _navigated = false;
+  AudioPlayer? _audioPlayer;
+  bool _audioStarted = false;
 
   // Stage 1: Emblem container pop-in
   late final Animation<double> _badgeScale = TweenSequence<double>([
@@ -107,7 +125,47 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     super.initState();
     _timeline.forward();
     _loop.repeat();
-    _navTimer = Timer(const Duration(milliseconds: 2850), _goHome);
+    final soundOn = ref.read(splashSoundEnabledProvider);
+    if (soundOn) unawaited(_playJingle());
+    _navTimer = Timer(
+      Duration(milliseconds: soundOn ? 3500 : 2850),
+      _goHome,
+    );
+  }
+
+  Future<void> _playJingle() async {
+    try {
+      final player = AudioPlayer();
+      _audioPlayer = player;
+      final asset = splashAudioAssetFor(DateTime.now());
+      await player.setAsset(asset);
+      if (!mounted) {
+        await player.dispose();
+        return;
+      }
+      await player.setVolume(0.86);
+      _audioStarted = true;
+      unawaited(player.play());
+    } catch (_) {
+      // Silently ignore on platforms/tests without native audio plugins.
+      _audioStarted = false;
+    }
+  }
+
+  Future<void> _fadeOutAndDispose(AudioPlayer player) async {
+    try {
+      for (final vol in const [0.62, 0.38, 0.18, 0.0]) {
+        await Future<void>.delayed(const Duration(milliseconds: 120));
+        await player.setVolume(vol);
+      }
+      await player.stop();
+    } catch (_) {
+      // Ignore audio errors on teardown.
+    } finally {
+      try {
+        await player.dispose();
+      } catch (_) {}
+    }
   }
 
   @override
@@ -125,10 +183,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     if (_navigated || !mounted) return;
     _navigated = true;
     _navTimer?.cancel();
+    final needsTour =
+        Storage.isReady && Storage.read(StorageKeys.onboardingDone) != true;
+    final Widget destination = needsTour
+        ? const OnboardingScreen()
+        : const ProfilesScreen();
     Navigator.of(context).pushReplacement(
       PageRouteBuilder<void>(
         transitionDuration: const Duration(milliseconds: 560),
-        pageBuilder: (_, _, _) => const ProfilesScreen(),
+        pageBuilder: (_, _, _) => destination,
         transitionsBuilder: (_, animation, _, child) {
           final curve = CurvedAnimation(
             parent: animation,
@@ -149,6 +212,15 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     _navTimer?.cancel();
     _timeline.dispose();
     _loop.dispose();
+    final player = _audioPlayer;
+    _audioPlayer = null;
+    if (player != null) {
+      if (_audioStarted) {
+        unawaited(_fadeOutAndDispose(player));
+      } else {
+        unawaited(player.dispose().catchError((_) {}));
+      }
+    }
     super.dispose();
   }
 
@@ -190,14 +262,16 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
             fit: StackFit.expand,
             children: [
               // Aurora sky + 4-point twinkling stars + shooting star comet
-              AnimatedBuilder(
-                animation: Listenable.merge([_loop, _timeline]),
-                builder: (context, _) => CustomPaint(
-                  painter: _CinematicBackdropPainter(
-                    loop: _loop.value,
-                    intro: _timeline.value,
-                    brand: brand,
-                    dark: dark,
+              RepaintBoundary(
+                child: AnimatedBuilder(
+                  animation: Listenable.merge([_loop, _timeline]),
+                  builder: (context, _) => CustomPaint(
+                    painter: _CinematicBackdropPainter(
+                      loop: _loop.value,
+                      intro: _timeline.value,
+                      brand: brand,
+                      dark: dark,
+                    ),
                   ),
                 ),
               ),
@@ -323,52 +397,100 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                       ),
                     ),
 
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 6),
 
-                    // Shimmering Brand Title
+                    // Rich Brand-Tinted Shimmering Title (high-contrast rose/blue, never harsh black)
                     FadeTransition(
                       opacity: _titleOpacity,
                       child: SlideTransition(
                         position: _titleSlide,
-                        child: AnimatedBuilder(
-                          animation: _loop,
-                          builder: (context, child) {
-                            final sweep = (_loop.value * 2.4) - 0.7;
-                            return ShaderMask(
-                              shaderCallback: (bounds) => LinearGradient(
-                                begin: Alignment(sweep - 0.55, -0.3),
-                                end: Alignment(sweep + 0.55, 0.3),
-                                colors: dark
-                                    ? const [
-                                        Colors.white,
-                                        Color(0xFFFFE59E),
-                                        Colors.white,
-                                      ]
-                                    : [
-                                        inkOf(context),
-                                        brand,
-                                        const Color(0xFFE08A2E),
-                                        inkOf(context),
-                                      ],
-                              ).createShader(bounds),
-                              child: child,
-                            );
-                          },
-                          child: Text(
-                            ar ? 'بيتنا' : 'Our Home',
-                            style: TextStyle(
-                              fontFamily: ar ? 'ArefRuqaa' : appFont,
-                              fontSize: ar ? 58 : 44,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              height: 1.15,
+                        child: Stack(
+                          alignment: Alignment.center,
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 14,
+                              ),
+                              child: Text(
+                                ar ? 'بيتنا' : 'Our Home',
+                                style: TextStyle(
+                                  fontFamily: ar ? 'ArefRuqaa' : appFont,
+                                  fontSize: ar ? 58 : 44,
+                                  fontWeight: FontWeight.w800,
+                                  color: Colors.transparent,
+                                  height: ar ? 1.45 : 1.2,
+                                  shadows: [
+                                    Shadow(
+                                      color: brand.withValues(
+                                        alpha: dark ? 0.45 : 0.22,
+                                      ),
+                                      blurRadius: dark ? 22 : 16,
+                                      offset: const Offset(0, 6),
+                                    ),
+                                  ],
+                                ),
+                              ),
                             ),
-                          ),
+                            AnimatedBuilder(
+                              animation: _loop,
+                              builder: (context, child) {
+                                final sweep = (_loop.value * 2.4) - 0.7;
+                                final deepBrand = Color.lerp(
+                                  brand,
+                                  const Color(0xFF2B1330),
+                                  0.26,
+                                )!;
+                                final highlightBrand = Color.lerp(
+                                  brand,
+                                  Colors.white,
+                                  0.28,
+                                )!;
+                                return ShaderMask(
+                                  blendMode: BlendMode.srcIn,
+                                  shaderCallback: (bounds) => LinearGradient(
+                                    begin: Alignment(sweep - 0.55, -0.3),
+                                    end: Alignment(sweep + 0.55, 0.3),
+                                    colors: dark
+                                        ? const [
+                                            Colors.white,
+                                            Color(0xFFFFE59E),
+                                            Colors.white,
+                                          ]
+                                        : [
+                                            deepBrand,
+                                            brand,
+                                            highlightBrand,
+                                            brand,
+                                            deepBrand,
+                                          ],
+                                  ).createShader(bounds.inflate(24)),
+                                  child: child,
+                                );
+                              },
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 14,
+                                ),
+                                child: Text(
+                                  ar ? 'بيتنا' : 'Our Home',
+                                  style: TextStyle(
+                                    fontFamily: ar ? 'ArefRuqaa' : appFont,
+                                    fontSize: ar ? 58 : 44,
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                    height: ar ? 1.45 : 1.2,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
 
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 2),
 
                     // Warm subtitle
                     FadeTransition(
@@ -663,13 +785,18 @@ class _HaloRingsPainter extends CustomPainter {
         ..color = brand.withValues(alpha: (1 - expand * 0.55) * 0.24),
     );
 
-    // Inner ambient glow disc
+    // Inner ambient glow disc (RadialGradient avoids per-frame GPU blur pass)
+    final glowRadius = 90 + pulse * 3;
     canvas.drawCircle(
       center,
-      72 + pulse * 3,
+      glowRadius,
       Paint()
-        ..color = brand.withValues(alpha: dark ? 0.16 : 0.09)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18),
+        ..shader = RadialGradient(
+          colors: [
+            brand.withValues(alpha: dark ? 0.20 : 0.11),
+            brand.withValues(alpha: 0.0),
+          ],
+        ).createShader(Rect.fromCircle(center: center, radius: glowRadius)),
     );
   }
 
@@ -734,40 +861,50 @@ class _CinematicBackdropPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final phase = loop * 2 * math.pi;
 
-    // Soft drifting aurora orbs
-    final orb1 = Paint()
-      ..color = brand.withValues(alpha: dark ? 0.18 : 0.13)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 62);
-    final orb2 = Paint()
-      ..color = const Color(0xFFFFB347).withValues(alpha: dark ? 0.13 : 0.15)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 64);
-    final orb3 = Paint()
-      ..color = const Color(0xFF7B68EE).withValues(alpha: dark ? 0.16 : 0.11)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 64);
+    // Soft drifting aurora orbs rendered via RadialGradient (10x faster than GPU MaskFilter.blur)
+    void drawOrb(Offset center, double radius, Color color, double alpha) {
+      final r = radius * 1.45;
+      canvas.drawCircle(
+        center,
+        r,
+        Paint()
+          ..shader = RadialGradient(
+            stops: const [0.0, 0.52, 1.0],
+            colors: [
+              color.withValues(alpha: alpha),
+              color.withValues(alpha: alpha * 0.42),
+              color.withValues(alpha: 0.0),
+            ],
+          ).createShader(Rect.fromCircle(center: center, radius: r)),
+      );
+    }
 
-    canvas.drawCircle(
+    drawOrb(
       Offset(
         size.width * 0.16 + math.cos(phase) * 22,
         size.height * 0.2 + math.sin(phase) * 16,
       ),
       128,
-      orb1,
+      brand,
+      dark ? 0.20 : 0.14,
     );
-    canvas.drawCircle(
+    drawOrb(
       Offset(
         size.width * 0.86 + math.sin(phase) * 18,
         size.height * 0.28 + math.cos(phase) * 20,
       ),
       118,
-      orb2,
+      const Color(0xFFFFB347),
+      dark ? 0.15 : 0.16,
     );
-    canvas.drawCircle(
+    drawOrb(
       Offset(
         size.width * 0.5 + math.cos(phase * 0.8) * 26,
         size.height * 0.82 + math.sin(phase * 0.8) * 16,
       ),
       142,
-      orb3,
+      const Color(0xFF7B68EE),
+      dark ? 0.18 : 0.12,
     );
 
     // 4-point twinkling sparkles

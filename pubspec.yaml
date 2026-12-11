@@ -45,6 +45,8 @@ dependencies:
   path_provider: ^2.1.6
   http: ^1.6.0
   webview_flutter: ^4.14.1
+  webview_flutter_android: ^4.14.1
+  webview_flutter_wkwebview: ^3.27.2
   flutter_svg: ^2.5.1
   speech_to_text: ^7.5.0
   wakelock_plus: ^1.8.2
@@ -89,6 +91,10 @@ flutter:
     - assets/lunch_box/
     - assets/lunch_pack/
     - assets/avatars/
+    - assets/audio/wudu/
+    - assets/audio/duas/
+    - assets/audio/splash/
+    - assets/jigsaw/
     - assets/islamic_stories/
     - assets/islamic_stories/magazines/islamic_abu_bakr/
     - assets/islamic_stories/magazines/islamic_abu_dharr/

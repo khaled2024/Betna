@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../profiles/logic/profiles_provider.dart';
@@ -45,6 +46,7 @@ class _SnakesGameScreenState extends ConsumerState<SnakesGameScreen>
   var _won = false;
   var _leaving = false;
   var _bounceStage = 0;
+  var _rollsCount = 0;
 
   late final AnimationController _diceAnim = AnimationController(
     vsync: this,
@@ -122,6 +124,7 @@ class _SnakesGameScreenState extends ConsumerState<SnakesGameScreen>
       _rolling = true;
       _showBoardDie = true;
       _lastRoll = turn.roll;
+      _rollsCount++;
       _bounceStage = 0;
     });
 
@@ -169,6 +172,7 @@ class _SnakesGameScreenState extends ConsumerState<SnakesGameScreen>
       _rolling = false;
       _showBoardDie = false;
       _won = false;
+      _rollsCount = 0;
     });
   }
 
@@ -177,22 +181,24 @@ class _SnakesGameScreenState extends ConsumerState<SnakesGameScreen>
     final copy = ref.watch(appCopyProvider);
     final accent = ref.watch(kidAccentProvider);
     final progress = (_board.displayCell / 100).clamp(0.0, 1.0);
+    final dark = isDarkOf(context);
 
     return Scaffold(
       body: DecoratedBox(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              Color(0xFFD6F1FF),
-              Color(0xFFEAF7EE),
-              Color(0xFFFFF6EA),
-            ],
+            colors: GameWorld.royal.gradient(dark),
           ),
         ),
-        child: SafeArea(
-          child: Column(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: GameWorldBackdrop(world: GameWorld.royal, dark: dark),
+            ),
+            SafeArea(
+              child: Column(
             children: [
               // Modern Top Bar + Progress Pill
               Padding(
@@ -208,24 +214,30 @@ class _SnakesGameScreenState extends ConsumerState<SnakesGameScreen>
                         width: 42,
                         height: 42,
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: dark ? const Color(0xFF231E2E) : Colors.white,
                           shape: BoxShape.circle,
-                          boxShadow: const [
+                          boxShadow: [
                             BoxShadow(
-                              color: Color(0x220D47A1),
+                              color: dark
+                                  ? const Color(0x38000000)
+                                  : const Color(0x220D47A1),
                               blurRadius: 0,
-                              offset: Offset(0, 3),
+                              offset: const Offset(0, 3),
                             ),
                             BoxShadow(
-                              color: Color(0x16000000),
+                              color: dark
+                                  ? const Color(0x40000000)
+                                  : const Color(0x16000000),
                               blurRadius: 10,
-                              offset: Offset(0, 5),
+                              offset: const Offset(0, 5),
                             ),
                           ],
                         ),
-                        child: const Icon(
+                        child: Icon(
                           AppIcons.back,
-                          color: Color(0xFF1565C0),
+                          color: dark
+                              ? const Color(0xFF64B5F6)
+                              : const Color(0xFF1565C0),
                           size: 18,
                         ),
                       ),
@@ -236,8 +248,10 @@ class _SnakesGameScreenState extends ConsumerState<SnakesGameScreen>
                         '${copy.snakesGameTitle} 🎲',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFF1A365D),
+                        style: TextStyle(
+                          color: dark
+                              ? inkOf(context)
+                              : const Color(0xFF1A365D),
                           fontSize: 21,
                           fontWeight: FontWeight.w900,
                         ),
@@ -249,16 +263,21 @@ class _SnakesGameScreenState extends ConsumerState<SnakesGameScreen>
                         vertical: 6,
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.94),
+                        color: dark
+                            ? const Color(0xE8231E2E)
+                            : Colors.white.withValues(alpha: 0.94),
                         borderRadius: BorderRadius.circular(99),
                         border: Border.all(
-                          color: const Color(0xFF1565C0).withValues(alpha: 0.2),
+                          color: const Color(0xFF64B5F6)
+                              .withValues(alpha: dark ? 0.35 : 0.2),
                         ),
-                        boxShadow: const [
+                        boxShadow: [
                           BoxShadow(
-                            color: Color(0x14000000),
+                            color: dark
+                                ? const Color(0x38000000)
+                                : const Color(0x14000000),
                             blurRadius: 10,
-                            offset: Offset(0, 4),
+                            offset: const Offset(0, 4),
                           ),
                         ],
                       ),
@@ -269,12 +288,25 @@ class _SnakesGameScreenState extends ConsumerState<SnakesGameScreen>
                           const SizedBox(width: 5),
                           Text(
                             '${_board.displayCell}/100',
-                            style: const TextStyle(
-                              color: Color(0xFF1565C0),
+                            style: TextStyle(
+                              color: dark
+                                  ? const Color(0xFF64B5F6)
+                                  : const Color(0xFF1565C0),
                               fontSize: 13.5,
                               fontWeight: FontWeight.w900,
                             ),
                           ),
+                          if (_rollsCount > 0) ...[
+                            const SizedBox(width: 7),
+                            Text(
+                              '· 🎲$_rollsCount',
+                              style: TextStyle(
+                                color: mutedInkOf(context),
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                          ],
                         ],
                       ),
                     ),
@@ -290,7 +322,9 @@ class _SnakesGameScreenState extends ConsumerState<SnakesGameScreen>
                   child: LinearProgressIndicator(
                     value: progress,
                     minHeight: 6,
-                    backgroundColor: Colors.white.withValues(alpha: 0.7),
+                    backgroundColor: dark
+                        ? Colors.white.withValues(alpha: 0.12)
+                        : Colors.white.withValues(alpha: 0.7),
                     valueColor: const AlwaysStoppedAnimation(Color(0xFF2FA86E)),
                   ),
                 ),
@@ -344,12 +378,14 @@ class _SnakesGameScreenState extends ConsumerState<SnakesGameScreen>
                                     padding: const EdgeInsets.all(7),
                                     child: ClipRRect(
                                       borderRadius: BorderRadius.circular(15),
-                                      child: AnimatedBuilder(
-                                        animation: _tokenBounce,
-                                        builder: (context, _) => CustomPaint(
-                                          painter: SnakesBoardPainter(
-                                            cell: _board.displayCell,
-                                            tokenT: _tokenBounce.value,
+                                      child: RepaintBoundary(
+                                        child: AnimatedBuilder(
+                                          animation: _tokenBounce,
+                                          builder: (context, _) => CustomPaint(
+                                            painter: SnakesBoardPainter(
+                                              cell: _board.displayCell,
+                                              tokenT: _tokenBounce.value,
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -392,17 +428,22 @@ class _SnakesGameScreenState extends ConsumerState<SnakesGameScreen>
                       vertical: 10,
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.94),
+                      color: dark
+                          ? const Color(0xEE231E2E)
+                          : Colors.white.withValues(alpha: 0.94),
                       borderRadius: BorderRadius.circular(28),
                       border: Border.all(
-                        color: const Color(0xFF1565C0).withValues(alpha: 0.14),
+                        color: const Color(0xFF64B5F6)
+                            .withValues(alpha: dark ? 0.28 : 0.14),
                         width: 1.5,
                       ),
-                      boxShadow: const [
+                      boxShadow: [
                         BoxShadow(
-                          color: Color(0x1A1A365D),
+                          color: dark
+                              ? const Color(0x48000000)
+                              : const Color(0x1A1A365D),
                           blurRadius: 20,
-                          offset: Offset(0, 10),
+                          offset: const Offset(0, 10),
                         ),
                       ],
                     ),
@@ -477,6 +518,8 @@ class _SnakesGameScreenState extends ConsumerState<SnakesGameScreen>
               if (_won) KidsWinBar(accent: accent, onAgain: _again),
             ],
           ),
+        ),
+          ],
         ),
       ),
     );

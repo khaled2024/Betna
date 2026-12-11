@@ -1,6 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:home_helper/features/kids/games/data/scavenger_game.dart';
-import 'package:home_helper/features/kids/pet/pet_models.dart';
+import 'package:home_helper/features/kids/pet/data/pet_models.dart';
 import 'package:home_helper/features/stories/logic/parent_voice_store.dart';
 
 void main() {

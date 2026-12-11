@@ -5,7 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/api/api_keys.dart';
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/fancy.dart';
 import '../../../core/ui/motion.dart';
@@ -41,21 +41,24 @@ class MomHomeScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final profiles = ref.watch(profilesProvider);
+    final mom = ref.watch(profilesProvider.select((p) => p[ProfileId.mom]!));
     final kids = ref.watch(kidProfilesProvider);
-    final mom = profiles[ProfileId.mom]!;
     final meals = ref.watch(mealsProvider);
-    final keys = ref.watch(apiKeysProvider);
+    final keysReady = ref.watch(
+      apiKeysProvider.select((k) => k.hasYoutube && k.hasGroq),
+    );
     final copy = ref.watch(appCopyProvider);
     final brand = brandOf(context);
     final dark = isDarkOf(context);
     final now = DateTime.now();
-    final thisWeek =
-        ref.watch(weekPlansProvider)[dateKey(weekStartOf(now))] ?? const {};
+    final weekStart = weekStartOf(now);
+    final weekKey = dateKey(weekStart);
+    final thisWeek = ref.watch(
+      weekPlansProvider.select((w) => w[weekKey] ?? const <int, String>{}),
+    );
     final byId = {for (final m in meals) m.id: m};
     final todayMeal = byId[thisWeek[now.weekday]];
     final lunchDays = {...ref.watch(mealDaysProvider), ...thisWeek.keys};
-    final weekStart = weekStartOf(now);
     final nextDay = weekdayOrder
         .where(
           (d) =>
@@ -63,14 +66,16 @@ class MomHomeScreen extends ConsumerWidget {
               byId[thisWeek[d]] != null,
         )
         .firstOrNull;
-    final keysReady = keys.hasYoutube && keys.hasGroq;
-    final health = ref.watch(healthProvider);
-    final dosesLeft = health.dosesLeftToday();
-    final openNotes = ref.watch(notesProvider).where((n) => !n.done).length;
-    // Rebuild kid corner cards when the active child's stores change.
-    ref.watch(starsProvider);
+    final dosesLeft = ref.watch(
+      healthProvider.select((h) => h.dosesLeftToday()),
+    );
+    final openNotes = ref.watch(
+      notesProvider.select((list) => list.where((n) => !n.done).length),
+    );
+    // Rebuild kid corner cards only when visible counts change.
+    ref.watch(starsProvider.select((s) => s.todayStars.length));
     ref.watch(watchUsageProvider);
-    ref.watch(kidVideosProvider);
+    ref.watch(kidVideosProvider.select((v) => v.length));
     final greeting = copy.greetingNow();
 
     void open(Widget screen) =>

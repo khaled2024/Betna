@@ -1,4 +1,4 @@
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 
 class Vaccine {
   const Vaccine(this.id, this.name, this.ageMonths, {this.ageDays = 0});

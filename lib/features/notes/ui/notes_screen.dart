@@ -4,13 +4,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/fancy.dart';
 import '../../../core/ui/ios_dialogs.dart';
 import '../../../core/ui/ios_page.dart';
 import '../../../core/ui/motion.dart';
-import '../../../core/ui/voice_input.dart';
+import '../../../core/audio/voice_input.dart';
 import '../../settings/logic/app_language_provider.dart';
 import '../logic/notes_provider.dart';
 

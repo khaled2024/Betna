@@ -7,11 +7,14 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:video_player/video_player.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
+import 'package:webview_flutter_wkwebview/webview_flutter_wkwebview.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
 import '../../../../app/theme.dart';
 import '../../../../core/cache/thumb_cache.dart';
+import '../../../../core/tiktok/tiktok_link.dart';
 import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/cached_image.dart';
@@ -20,14 +23,12 @@ import '../../../../core/ui/fancy.dart';
 import '../../../../core/ui/ios_dialogs.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../downloads/logic/downloads_provider.dart';
-import '../../../profiles/data/profile.dart';
 import '../../../profiles/logic/profiles_provider.dart';
-import '../../../profiles/ui/avatar_view.dart';
-import '../../pet/pet_models.dart';
-import '../../pet/pet_provider.dart';
+import '../../pet/data/pet_models.dart';
+import '../../pet/logic/pet_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
 import '../../../downloads/ui/download_button.dart';
-import '../../bedtime/bedtime_gate.dart';
+import '../../bedtime/logic/bedtime_gate.dart';
 import '../../data/kid_models.dart';
 import '../../logic/kids_providers.dart';
 import '../../logic/stars_provider.dart';
@@ -107,6 +108,17 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
   bool _clear = false;
   bool _ghostVisible = false;
   Timer? _ghostTimer;
+  VideoPlayerController? _localController;
+  bool _localBroken = false;
+  WebViewController? _tiktokController;
+  String? _tiktokLoadedId;
+  int _tiktokWatchedSec = 0;
+  bool _repeatEnabled = false;
+  bool _showSwipeHint = true;
+  Timer? _swipeHintTimer;
+  bool _controlsVisible = true;
+  Timer? _hideTimer;
+  bool _landscape = false;
   late final WatchUsageNotifier _usage;
   late final KidStatsNotifier _stats;
 
@@ -137,8 +149,17 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     );
     if (last > 0) _allVideos.insert(0, _allVideos.removeAt(last));
     _queue = _allVideos;
+    _repeatEnabled = settings.repeatVideo;
     _night = settings.isNight(DateTime.now());
     WakelockPlus.enable();
+    if (_queue.length > 1) {
+      _swipeHintTimer = Timer(const Duration(seconds: 4), () {
+        if (mounted) setState(() => _showSwipeHint = false);
+      });
+    } else {
+      _showSwipeHint = false;
+    }
+    _scheduleAutoHide();
 
     for (var i = 0; i < _poolSize; i++) {
       final player = YoutubePlayerController(
@@ -165,8 +186,8 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) => _onTick());
     warmThumbs([
       for (final video in _queue) ...[
-        video.thumbnailUrl,
-        if (video.isShort) portraitThumbUrl(video.youtubeId),
+        if (video.thumbnailUrl.isNotEmpty) video.thumbnailUrl,
+        if (video.isYoutube && video.isShort) portraitThumbUrl(video.youtubeId),
       ],
     ]);
     WidgetsBinding.instance.addPostFrameCallback((_) => _precacheNext());
@@ -180,9 +201,204 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
       return false;
     }
     _leaving = true;
-    _player.pauseVideo();
+    _pauseActive();
     if (mounted) Navigator.pop(context);
     return true;
+  }
+
+  void _pauseActive() {
+    if (_current.isLocal) {
+      _localController?.pause();
+    } else if (_current.isTiktok) {
+      _tiktokJs('pause');
+    } else {
+      _player.pauseVideo();
+    }
+  }
+
+  void _playActive() {
+    if (_current.isLocal) {
+      _localController?.play();
+    } else if (_current.isTiktok) {
+      _tiktokJs('play');
+    } else {
+      _player.playVideo();
+    }
+  }
+
+  void _pauseAllYoutube() {
+    for (final p in _players) {
+      p.pauseVideo();
+      p.mute();
+    }
+  }
+
+  void _disposeLocalController() {
+    final c = _localController;
+    _localController = null;
+    _localBroken = false;
+    c?.dispose();
+  }
+
+  void _tiktokJs(String type) {
+    _tiktokController?.runJavaScript("if (typeof send === 'function') send('$type');");
+  }
+
+  void _onTikTokMessage(String msg) {
+    if (!mounted || _leaving || !_current.isTiktok) return;
+    if (msg == 'ready' || msg == 'state:1') {
+      setState(() {
+        _startedOnPage = true;
+        _loadedOnPage = true;
+        _state = PlayerState.playing;
+      });
+      if (_muted) _tiktokJs('mute');
+      if (!_wantPlaying || _resting) _tiktokJs('pause');
+    } else if (msg == 'state:2') {
+      if (_wantPlaying && !_resting && !_holding) {
+        _tiktokJs('play');
+      } else {
+        setState(() => _state = PlayerState.paused);
+      }
+    } else if (msg == 'state:0' && _loadedOnPage) {
+      _stats.finished(_current.youtubeId);
+      _maybeRewardUsefulVideo(_current);
+      if (_repeatEnabled) {
+        _tiktokJs('play');
+      } else if (_advancedFrom != _page) {
+        _advancedFrom = _page;
+        Future.delayed(const Duration(milliseconds: 250), _next);
+      }
+    }
+  }
+
+  WebViewController _ensureTiktokController() {
+    if (_tiktokController != null) return _tiktokController!;
+    final PlatformWebViewControllerCreationParams params =
+        WebViewPlatform.instance is WebKitWebViewPlatform
+            ? WebKitWebViewControllerCreationParams(
+                allowsInlineMediaPlayback: true,
+                mediaTypesRequiringUserAction: const <PlaybackMediaTypes>{},
+              )
+            : const PlatformWebViewControllerCreationParams();
+
+    final controller = WebViewController.fromPlatformCreationParams(params)
+      ..setJavaScriptMode(JavaScriptMode.unrestricted)
+      ..setBackgroundColor(Colors.black)
+      ..setUserAgent(
+        'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 '
+        '(KHTML, like Gecko) Chrome/126.0.0.0 Mobile Safari/537.36',
+      )
+      ..addJavaScriptChannel(
+        'TikTokBridge',
+        onMessageReceived: (m) => _onTikTokMessage(m.message),
+      )
+      ..setNavigationDelegate(
+        NavigationDelegate(
+          onNavigationRequest: (req) {
+            final url = req.url;
+            // Allow only our wrapper baseUrl, TikTok's official embed player,
+            // and media CDNs — block leaving to profiles/comments/app store.
+            if (url == 'https://www.tiktok.com/' ||
+                url == 'https://www.tiktok.com' ||
+                url.startsWith('https://www.tiktok.com/player/v1/') ||
+                url.contains('tiktokcdn.com') ||
+                url.contains('tiktokcdn-eu.com') ||
+                url.contains('tiktokcdn-us.com') ||
+                url.contains('ttwstatic.com') ||
+                url.contains('tiktokv.com') ||
+                url == 'about:blank') {
+              return NavigationDecision.navigate;
+            }
+            return NavigationDecision.prevent;
+          },
+          onPageFinished: (_) {
+            if (!mounted || !_current.isTiktok) return;
+            // Fallback reveal in case onPlayerReady fires slightly late.
+            Future.delayed(const Duration(milliseconds: 900), () {
+              if (!mounted || !_current.isTiktok || _startedOnPage) return;
+              setState(() {
+                _startedOnPage = true;
+                _loadedOnPage = true;
+                _state = _wantPlaying ? PlayerState.playing : PlayerState.paused;
+              });
+              _tiktokJs(_muted ? 'mute' : 'unMute');
+              if (_wantPlaying && !_resting) _tiktokJs('play');
+            });
+          },
+        ),
+      );
+    final platform = controller.platform;
+    if (platform is AndroidWebViewController) {
+      platform.setMediaPlaybackRequiresUserGesture(false);
+    }
+    _tiktokController = controller;
+    return controller;
+  }
+
+  Future<void> _loadLocalVideo(KidVideo video) async {
+    final path = video.localPath;
+    if (path == null || !File(path).existsSync()) {
+      if (mounted) {
+        setState(() {
+          _localBroken = true;
+          _startedOnPage = true;
+        });
+      }
+      return;
+    }
+    final controller = VideoPlayerController.file(File(path));
+    _localController = controller;
+    controller.addListener(() {
+      if (!mounted || _leaving || _localController != controller) return;
+      final v = controller.value;
+      if (v.hasError) {
+        setState(() => _localBroken = true);
+        return;
+      }
+      if (v.isCompleted && !v.isLooping && _advancedFrom != _page) {
+        _stats.finished(video.youtubeId);
+        _maybeRewardUsefulVideo(video);
+        if (_repeatEnabled) {
+          controller.seekTo(Duration.zero);
+          controller.play();
+          return;
+        }
+        _advancedFrom = _page;
+        Future.delayed(const Duration(milliseconds: 250), _next);
+      }
+    });
+    try {
+      await controller.initialize();
+      if (!mounted || _localController != controller) return;
+      await controller.setLooping(_repeatEnabled);
+      await controller.setVolume(
+        _muted ? 0 : (_night ? _nightVolume / 100 : 1.0),
+      );
+      if (_speed != 1) await controller.setPlaybackSpeed(_speed);
+      final start = _startFor(video);
+      if (start != null) {
+        await controller.seekTo(Duration(milliseconds: (start * 1000).round()));
+      }
+      if (!mounted || _localController != controller) return;
+      setState(() {
+        _startedOnPage = true;
+        _loadedOnPage = true;
+        _duration = controller.value.duration.inMilliseconds / 1000;
+        _position = controller.value.position.inMilliseconds / 1000;
+        _state = _wantPlaying && !_resting
+            ? PlayerState.playing
+            : PlayerState.paused;
+      });
+      if (_wantPlaying && !_resting) await controller.play();
+    } catch (_) {
+      if (mounted && _localController == controller) {
+        setState(() {
+          _localBroken = true;
+          _startedOnPage = true;
+        });
+      }
+    }
   }
 
   /// A few seconds before where the video was last left off, or null.
@@ -236,6 +452,42 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
   /// Plays the current video, reusing a player that already holds it.
   void _loadCurrent() {
     _wantPlaying = true;
+    _tiktokWatchedSec = 0;
+
+    if (_current.isLocal) {
+      _pauseAllYoutube();
+      _tiktokJs('pause');
+      _disposeLocalController();
+      _loadLocalVideo(_current);
+      return;
+    }
+
+    _disposeLocalController();
+
+    if (_current.isTiktok) {
+      _pauseAllYoutube();
+      final ttId = _current.tiktokVideoId;
+      if (ttId == null || ttId.isEmpty) return;
+      final ctrl = _ensureTiktokController();
+      if (_tiktokLoadedId != ttId) {
+        _tiktokLoadedId = ttId;
+        ctrl.loadHtmlString(
+          tiktokEmbedHtml(ttId, muted: _muted),
+          baseUrl: 'https://www.tiktok.com',
+        );
+      } else {
+        setState(() {
+          _startedOnPage = true;
+          _loadedOnPage = true;
+          _state = PlayerState.playing;
+        });
+        _tiktokJs('play');
+        if (_muted) _tiktokJs('mute');
+      }
+      return;
+    }
+
+    _tiktokJs('pause');
     final ready = _slotOf(_current);
     if (ready != null) {
       _activate(ready);
@@ -254,7 +506,7 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
   void _prepareNeighbours() {
     if (_leaving) return;
     final next = _neighbour(1);
-    if (next == null || _slotOf(next) != null) return;
+    if (next == null || !next.isYoutube || _slotOf(next) != null) return;
     final slot = _freeSlot();
     if (slot == _active) return;
     _slots[slot] = next;
@@ -275,6 +527,7 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
 
   void _onPlayerValue(int index, YoutubePlayerValue value) {
     if (!mounted) return;
+    if (!_current.isYoutube) return _onIdleValue(index, value);
     if (index != _active) return _onIdleValue(index, value);
     final state = value.playerState;
     if (state != _state) {
@@ -315,7 +568,7 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     if (state == PlayerState.ended &&
         !broken &&
         _loadedOnPage &&
-        ref.read(kidSettingsProvider).repeatVideo) {
+        _repeatEnabled) {
       _player.seekTo(seconds: 0, allowSeekAhead: true);
       _player.playVideo();
       return;
@@ -342,21 +595,65 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     return false;
   }
 
+  void _scheduleAutoHide() {
+    _hideTimer?.cancel();
+    if (!_wantPlaying || _resting || _dragging != null) return;
+    _hideTimer = Timer(const Duration(milliseconds: 3500), () {
+      if (mounted && _wantPlaying && !_resting && _dragging == null) {
+        setState(() => _controlsVisible = false);
+      }
+    });
+  }
+
+  void _revealControls({bool autoHide = true}) {
+    _hideTimer?.cancel();
+    if (!_controlsVisible) {
+      setState(() => _controlsVisible = true);
+    }
+    if (autoHide) _scheduleAutoHide();
+  }
+
+  void _toggleLandscape() {
+    if (_current.isShort) return;
+    HapticFeedback.selectionClick();
+    final next = !_landscape;
+    setState(() => _landscape = next);
+    SystemChrome.setPreferredOrientations(
+      next
+          ? const [
+              DeviceOrientation.landscapeLeft,
+              DeviceOrientation.landscapeRight,
+            ]
+          : const [DeviceOrientation.portraitUp],
+    );
+    _revealControls();
+  }
+
+  void _exitLandscape() {
+    if (!_landscape) return;
+    setState(() => _landscape = false);
+    SystemChrome.setPreferredOrientations(const [DeviceOrientation.portraitUp]);
+  }
+
   void _onPageChanged(int page) {
     _prepareToken++;
+    if (_landscape) _exitLandscape();
     setState(() {
       _page = page;
       _startedOnPage = false;
       _position = 0;
       _duration = 0;
       _wantPlaying = true;
+      _showSwipeHint = false;
+      _controlsVisible = true;
     });
     _loadedOnPage = false;
     _advancedFrom = -1;
     _stats.save();
     _loadCurrent();
-    if (_speed != 1) _player.setPlaybackRate(_speed);
+    if (_speed != 1 && _current.isYoutube) _player.setPlaybackRate(_speed);
     _precacheNext();
+    _scheduleAutoHide();
   }
 
   /// Puts the nearby wide pictures in memory so a swipe never flashes empty.
@@ -366,6 +663,7 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     if (!mounted || _queue.isEmpty) return;
     for (var delta = -1; delta <= 2; delta++) {
       final video = _queue[(_page + delta) % _queue.length];
+      if (video.thumbnailUrl.isEmpty) continue;
       precacheImage(
         cachedImageProvider(video.thumbnailUrl),
         context,
@@ -381,16 +679,30 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
   }
 
   void _onTap() {
-    if (_locked || _clear) _showGhost();
-    if (_locked || _resting || !_startedOnPage) return;
+    if (_locked || _clear) {
+      _showGhost();
+      return;
+    }
+    if (_resting || !_startedOnPage) return;
+    // First tap while controls are auto-hidden gently brings them back
+    // without interrupting the video; tapping again toggles play/pause.
+    if (!_controlsVisible && _wantPlaying) {
+      _revealControls();
+      return;
+    }
     if (_wantPlaying) {
       _wantPlaying = false;
-      _player.pauseVideo();
-      setState(() => _state = PlayerState.paused);
+      _pauseActive();
+      _hideTimer?.cancel();
+      setState(() {
+        _state = PlayerState.paused;
+        _controlsVisible = true;
+      });
     } else {
       _wantPlaying = true;
-      _player.playVideo();
+      _playActive();
       setState(() => _state = PlayerState.playing);
+      _scheduleAutoHide();
     }
   }
 
@@ -433,6 +745,14 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
         if (hasDownloads) IosAction(copy.downloadedVideos, 'offline'),
         IosAction(copy.clearDisplay, 'clear'),
         if (!_simple) IosAction(copy.playerSpeedLabel(speedLabel), 'speed'),
+        if (!_simple)
+          IosAction(
+            copy.t(
+              _repeatEnabled ? 'تكرار الفيديو: شغال 🔁' : 'تكرار الفيديو: مقفول',
+              _repeatEnabled ? 'Repeat video: On 🔁' : 'Repeat video: Off',
+            ),
+            'repeat',
+          ),
         if (settings.simpleControls)
           IosAction(
             _parentUnlocked ? copy.lockParentButtons : copy.unlockParentButtons,
@@ -448,6 +768,8 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
         _toggleClear();
       case 'speed':
         _cycleSpeed();
+      case 'repeat':
+        _toggleRepeat();
       case 'parent':
         _toggleParentButtons();
       case 'offline':
@@ -482,23 +804,29 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     if (!_wantPlaying || _locked) return;
     HapticFeedback.lightImpact();
     setState(() => _holding = true);
-    _player.pauseVideo();
+    _pauseActive();
   }
 
   void _onHoldEnd() {
     if (!_holding) return;
     setState(() => _holding = false);
-    if (_wantPlaying) _player.playVideo();
+    if (_wantPlaying) _playActive();
   }
 
   void _seekTo(double seconds) {
+    if (_current.isTiktok) return;
     final max = _duration > 0 ? _duration : seconds;
     final target = seconds.clamp(0, max).toDouble();
     setState(() => _position = target);
-    _player.seekTo(seconds: target, allowSeekAhead: true);
+    if (_current.isLocal) {
+      _localController?.seekTo(Duration(milliseconds: (target * 1000).round()));
+    } else {
+      _player.seekTo(seconds: target, allowSeekAhead: true);
+    }
   }
 
   void _seekBy(int seconds) {
+    if (_current.isTiktok) return;
     HapticFeedback.selectionClick();
     _seekTo(_position + seconds);
     setState(() => _seekFlash = seconds);
@@ -509,20 +837,57 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
 
   void _toggleMute() {
     HapticFeedback.selectionClick();
-    if (_muted) {
+    setState(() => _muted = !_muted);
+    _revealControls();
+    if (_current.isLocal) {
+      _localController?.setVolume(
+        _muted ? 0 : (_night ? _nightVolume / 100 : 1.0),
+      );
+    } else if (_current.isTiktok) {
+      _tiktokJs(_muted ? 'mute' : 'unMute');
+    } else if (_muted) {
+      _player.mute();
+    } else {
       _player.unMute();
       if (_night) _player.setVolume(_nightVolume);
-    } else {
-      _player.mute();
     }
-    setState(() => _muted = !_muted);
+  }
+
+  void _toggleRepeat() {
+    HapticFeedback.selectionClick();
+    setState(() => _repeatEnabled = !_repeatEnabled);
+    _localController?.setLooping(_repeatEnabled);
+    _revealControls();
+  }
+
+  void _openQueue() {
+    if (_queue.length < 2) return;
+    HapticFeedback.selectionClick();
+    showAppBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (_) => _QueueSheet(
+        queue: _queue,
+        currentIndex: _page,
+        arabic: ref.read(appCopyProvider).isArabic,
+        onSelect: (targetIdx) {
+          if (targetIdx == _page % _queue.length) return;
+          _pages.jumpToPage(targetIdx);
+          _onPageChanged(targetIdx);
+        },
+      ),
+    );
   }
 
   void _cycleSpeed() {
     HapticFeedback.selectionClick();
     const speeds = [1.0, 1.25, 1.5, 0.75];
     final next = speeds[(speeds.indexOf(_speed) + 1) % speeds.length];
-    _player.setPlaybackRate(next);
+    if (_current.isLocal) {
+      _localController?.setPlaybackSpeed(next);
+    } else if (_current.isYoutube) {
+      _player.setPlaybackRate(next);
+    }
     setState(() => _speed = next);
   }
 
@@ -606,16 +971,44 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
       return;
     }
     final wasPlaying = _playing;
-    _player.pauseVideo();
+    _pauseActive();
     final ok = await requestParentPin(context, ref);
     if (!mounted) return;
     if (ok) setState(() => _parentUnlocked = true);
-    if (wasPlaying) _player.playVideo();
+    if (wasPlaying) _playActive();
   }
 
   /// Reads time and state straight from the player every second, because the
   /// iframe sometimes skips a state event and the UI would think it is paused.
   Future<void> _pollPosition() async {
+    if (_current.isLocal) {
+      final c = _localController;
+      if (c == null || !c.value.isInitialized || !mounted || _holding) return;
+      final v = c.value;
+      final nextState = v.isPlaying ? PlayerState.playing : PlayerState.paused;
+      if (_controlsVisible || _dragging != null || nextState != _state) {
+        setState(() {
+          if (_dragging == null) {
+            _position = v.position.inMilliseconds / 1000;
+            _duration = v.duration.inMilliseconds / 1000;
+          }
+          _state = nextState;
+        });
+      } else {
+        _position = v.position.inMilliseconds / 1000;
+        _duration = v.duration.inMilliseconds / 1000;
+      }
+      return;
+    }
+    if (_current.isTiktok) {
+      if (_startedOnPage && _wantPlaying && !_resting && !_holding) {
+        _tiktokWatchedSec++;
+        if (_tiktokWatchedSec == 25) {
+          _maybeRewardUsefulVideo(_current);
+        }
+      }
+      return;
+    }
     try {
       final position = await _player.currentTime;
       final duration = _duration > 0 ? _duration : await _player.duration;
@@ -632,20 +1025,33 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
         _player.playVideo();
         state = PlayerState.playing;
       }
-      setState(() {
-        if (_dragging == null) {
-          _position = position;
-          _duration = duration;
-        }
-        if (state == PlayerState.playing ||
-            state == PlayerState.paused ||
-            state == PlayerState.buffering) {
-          _state = state;
-        }
-        if (state == PlayerState.playing || state == PlayerState.buffering) {
-          _startedOnPage = true;
-        }
-      });
+      final stateChanged =
+          (state == PlayerState.playing ||
+              state == PlayerState.paused ||
+              state == PlayerState.buffering) &&
+          state != _state;
+      final startedChanged =
+          (state == PlayerState.playing || state == PlayerState.buffering) &&
+          !_startedOnPage;
+      if (_controlsVisible || _dragging != null || stateChanged || startedChanged) {
+        setState(() {
+          if (_dragging == null) {
+            _position = position;
+            _duration = duration;
+          }
+          if (state == PlayerState.playing ||
+              state == PlayerState.paused ||
+              state == PlayerState.buffering) {
+            _state = state;
+          }
+          if (state == PlayerState.playing || state == PlayerState.buffering) {
+            _startedOnPage = true;
+          }
+        });
+      } else {
+        _position = position;
+        _duration = duration;
+      }
     } catch (_) {}
   }
 
@@ -679,7 +1085,7 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
       bonusMinutes: ref.read(starsProvider).bonusMinutes,
     )) {
       _leaving = true;
-      _player.pauseVideo();
+      _pauseActive();
       _usage.save();
       _stats.save();
       Navigator.pushReplacement(
@@ -714,7 +1120,13 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     final night = settings.isNight(DateTime.now());
     if (night == _night) return;
     setState(() => _night = night);
-    if (!_muted) _player.setVolume(night ? _nightVolume : 100);
+    if (!_muted) {
+      if (_current.isLocal) {
+        _localController?.setVolume(night ? _nightVolume / 100 : 1.0);
+      } else if (_current.isYoutube) {
+        _player.setVolume(night ? _nightVolume : 100);
+      }
+    }
   }
 
   void _startRest() {
@@ -724,41 +1136,45 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
       _resting = true;
       _restLeft = _breakSeconds;
     });
-    _player.pauseVideo();
+    _pauseActive();
   }
 
   void _endRest() {
     HapticFeedback.lightImpact();
     setState(() => _resting = false);
-    _player.playVideo();
+    _playActive();
   }
 
   Future<void> _openGames() async {
     final resume = _wantPlaying && !_resting;
     _wantPlaying = false;
-    _player.pauseVideo();
+    _pauseActive();
     setState(() => _state = PlayerState.paused);
     await Navigator.push(context, gamesHubRoute(returnToVideos: true));
     if (!mounted || _leaving) return;
     if (!resume) return;
     _wantPlaying = true;
-    _player.playVideo();
+    _playActive();
     setState(() => _state = PlayerState.playing);
   }
 
   Future<void> _exit() async {
+    if (_landscape) {
+      _exitLandscape();
+      return;
+    }
     if (!widget.lockExit) {
       _leaving = true;
       if (mounted) Navigator.pop(context);
       return;
     }
     final wasPlaying = _playing;
-    _player.pauseVideo();
+    _pauseActive();
     if (await requestParentPin(context, ref) && mounted) {
       _leaving = true;
       Navigator.pop(context);
     } else if (wasPlaying && !_resting) {
-      _player.playVideo();
+      _playActive();
     }
   }
 
@@ -768,6 +1184,8 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
       for (final player in _players) {
         player.pauseVideo();
       }
+      _localController?.pause();
+      _tiktokJs('pause');
       _usage.save();
       _stats.save();
     }
@@ -778,6 +1196,9 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     WidgetsBinding.instance.removeObserver(this);
     _ticker?.cancel();
     _ghostTimer?.cancel();
+    _swipeHintTimer?.cancel();
+    _hideTimer?.cancel();
+    _disposeLocalController();
     for (final sub in _playerSubs) {
       sub.cancel();
     }
@@ -801,8 +1222,9 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
     ref.watch(watchUsageProvider);
     final secondsLeft = _secondsLeft(settings);
     final padding = MediaQuery.paddingOf(context);
-    final chrome = !_holding && !_resting && !_locked && !_clear;
     final paused = !_wantPlaying && _startedOnPage && !_holding && !_resting;
+    final chrome =
+        !_holding && !_resting && !_locked && !_clear && (_controlsVisible || paused);
 
     return PopScope(
       canPop: !widget.lockExit,
@@ -822,16 +1244,20 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
                     offset: Offset(0, _followOffset(c.maxHeight)),
                     child: child,
                   ),
-                  child: ClipRect(
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        RepaintBoundary(
-                          child: _Backdrop(
-                            key: ValueKey(_current.id),
-                            video: _current,
-                          ),
-                        ),
+                  child: RepaintBoundary(
+                    child: ClipRect(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (!_current.isShort)
+                            RepaintBoundary(
+                              child: _Backdrop(
+                                key: ValueKey(_current.id),
+                                video: _current,
+                              ),
+                            )
+                          else
+                            const ColoredBox(color: Colors.black),
                         for (final i in [
                           for (var j = 0; j < _poolSize; j++)
                             if (j != _active) j,
@@ -840,6 +1266,14 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
                           KeyedSubtree(
                             key: ValueKey('player$i'),
                             child: Center(child: _playerBox(c.biggest, i)),
+                          ),
+                        if (_current.isTiktok && _tiktokController != null)
+                          Center(
+                            child: _tiktokBox(c.biggest),
+                          ),
+                        if (_current.isLocal)
+                          Center(
+                            child: _localVideoBox(c.biggest),
                           ),
                         IgnorePointer(
                           child: AnimatedOpacity(
@@ -851,7 +1285,7 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
                         IgnorePointer(
                           child: AnimatedOpacity(
                             opacity: chrome ? 1 : 0,
-                            duration: const Duration(milliseconds: 200),
+                            duration: const Duration(milliseconds: 260),
                             child: _ShortInfo(video: _current),
                           ),
                         ),
@@ -861,12 +1295,13 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
                 ),
               ),
             ),
+            ),
             NotificationListener<ScrollNotification>(
               onNotification: _onScroll,
               child: PageView.builder(
                 controller: _pages,
                 scrollDirection: Axis.vertical,
-                physics: _resting || _locked
+                physics: _resting || _locked || _landscape
                     ? const NeverScrollableScrollPhysics()
                     : const _ShortsPhysics(),
                 itemBuilder: (context, i) => ExcludeSemantics(
@@ -942,11 +1377,32 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
               ),
             if (_night)
               const IgnorePointer(child: ColoredBox(color: Color(0x4D2A1400))),
+            if (!chrome &&
+                !_resting &&
+                !_clear &&
+                secondsLeft != null &&
+                secondsLeft <= 5 * 60)
+              Positioned(
+                top: padding.top + 10,
+                right: 14,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: 0.82,
+                    child: _TimeBatteryPill(
+                      secondsLeft: secondsLeft,
+                      totalSeconds: _totalLimitSeconds(settings),
+                      label: ref
+                          .watch(appCopyProvider)
+                          .minutesLeftShort((secondsLeft / 60).ceil()),
+                    ),
+                  ),
+                ),
+              ),
             IgnorePointer(
               ignoring: !chrome,
               child: AnimatedOpacity(
                 opacity: chrome ? 1 : 0,
-                duration: const Duration(milliseconds: 200),
+                duration: const Duration(milliseconds: 260),
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
@@ -979,6 +1435,13 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
                           Row(
                             children: [
                               _TopIcon(icon: AppIcons.back, onTap: _exit),
+                              if (_queue.length > 1) ...[
+                                const SizedBox(width: 4),
+                                _Pill(
+                                  text:
+                                      '${(_page % _queue.length) + 1}/${_queue.length}',
+                                ),
+                              ],
                               const Spacer(),
                               if (secondsLeft != null) ...[
                                 _TimeBatteryPill(
@@ -1013,36 +1476,62 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
                               _TopIcon(icon: AppIcons.more, onTap: _openMore),
                             ],
                           ),
-                          if (_availableCategories.length >= 2) ...[
+                          if (!_landscape &&
+                              (_availableCategories.length >= 2 ||
+                                  favorites.isNotEmpty ||
+                                  _favoritesOnly)) ...[
                             const SizedBox(height: 8),
                             _CategoryBar(
                               categories: _availableCategories,
                               selected: _categoryFilter,
+                              favoritesOnly: _favoritesOnly,
+                              hasFavorites: _allVideos.any(
+                                (v) => favorites.contains(v.youtubeId),
+                              ),
                               arabic: ref.watch(appCopyProvider).isArabic,
                               allLabel: ref.watch(appCopyProvider).t('الكل', 'All'),
+                              favoritesLabel: ref.watch(appCopyProvider).favoritesOnly,
                               onSelect: _selectCategory,
+                              onFavoritesOnly: _toggleFavoritesOnly,
                             ),
                           ],
                         ],
                       ),
                     ),
                     Positioned(
-                      left: 4,
-                      bottom: padding.bottom + 18,
+                      left: 6,
+                      bottom: padding.bottom + 16,
                       child: _SideRail(
-                        video: _current,
                         favorite: favorites.contains(_current.youtubeId),
-                        favoritesOnly: _favoritesOnly,
-                        hasFavorites: _allVideos.any(
-                          (v) => favorites.contains(v.youtubeId),
-                        ),
                         muted: _muted,
-                        spinning: _playing,
+                        repeating: _repeatEnabled,
+                        showRepeat: !simple,
+                        showQueue: _queue.length > 1,
+                        queueCount: _queue.length,
+                        showLandscape: !_current.isShort,
+                        landscape: _landscape,
                         onFavorite: _toggleFavorite,
-                        onFavoritesOnly: _toggleFavoritesOnly,
                         onMute: _toggleMute,
+                        onRepeat: _toggleRepeat,
+                        onQueue: _openQueue,
+                        onToggleLandscape: _toggleLandscape,
                       ),
                     ),
+                    if (_showSwipeHint && _queue.length > 1)
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: padding.bottom + 110,
+                        child: IgnorePointer(
+                          child: Center(
+                            child: _SwipeUpHint(
+                              label: ref
+                                  .watch(appCopyProvider)
+                                  .t('اسحب لفوق للفيديو الجاي', 'Swipe up for next'),
+                            ),
+                          ),
+                        ),
+                      ),
                   ],
                 ),
               ),
@@ -1134,7 +1623,7 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
   /// Idle players stay painted at near-zero opacity: fully hidden platform views
   /// can be detached by the OS and stop buffering.
   Widget _playerBox(Size area, int index) {
-    final active = index == _active;
+    final active = _current.isYoutube && index == _active;
     final size = _videoSize(
       area,
       active ? _current.isShort : _slots[index]?.isShort ?? _current.isShort,
@@ -1149,6 +1638,44 @@ class _KidsPlayerScreenState extends ConsumerState<KidsPlayerScreen>
           child: IgnorePointer(
             child: WebViewWidget(controller: _players[index].webViewController),
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _tiktokBox(Size area) {
+    final size = _videoSize(area, true);
+    return OverflowBox(
+      maxWidth: size.width,
+      maxHeight: size.height,
+      child: SizedBox.fromSize(
+        size: size,
+        child: IgnorePointer(
+          child: WebViewWidget(controller: _tiktokController!),
+        ),
+      ),
+    );
+  }
+
+  Widget _localVideoBox(Size area) {
+    final c = _localController;
+    if (_localBroken) {
+      return Center(
+        child: _Pill(emoji: '😕', text: currentAppCopy().videoWontPlay),
+      );
+    }
+    if (c == null || !c.value.isInitialized) {
+      return const SizedBox.shrink();
+    }
+    final fit = _current.isShort ? BoxFit.cover : BoxFit.contain;
+    return SizedBox.fromSize(
+      size: area,
+      child: FittedBox(
+        fit: fit,
+        clipBehavior: Clip.hardEdge,
+        child: SizedBox.fromSize(
+          size: c.value.size,
+          child: VideoPlayer(c),
         ),
       ),
     );

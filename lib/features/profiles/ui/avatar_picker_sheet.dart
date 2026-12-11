@@ -25,9 +25,8 @@ Future<void> showAvatarPicker(
   Color color, {
   int? childSlot,
 }) {
-  return showModalBottomSheet(
+  return showAppBottomSheet<void>(
     context: context,
-    isScrollControlled: true,
     showDragHandle: true,
     builder: (_) =>
         _ProfileEditorSheet(id: id, color: color, childSlot: childSlot),
@@ -36,9 +35,8 @@ Future<void> showAvatarPicker(
 
 /// Opens the profile editor in "add new child" mode for Mom.
 Future<void> showAddChildSheet(BuildContext context) {
-  return showModalBottomSheet(
+  return showAppBottomSheet<void>(
     context: context,
-    isScrollControlled: true,
     showDragHandle: true,
     builder: (_) => const _ProfileEditorSheet(
       id: ProfileId.kid,
@@ -349,35 +347,48 @@ class _ProfileEditorSheetState extends ConsumerState<_ProfileEditorSheet> {
               top: false,
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
-                child: SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      backgroundColor: color,
-                      minimumSize: const Size.fromHeight(52),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SizedBox(
+                      width: double.infinity,
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: color,
+                          minimumSize: const Size.fromHeight(52),
+                        ),
+                        onPressed: _save,
+                        child: Text(
+                          widget.isNewChild
+                              ? copy.t('إضافة الطفل ✨', 'Add child ✨')
+                              : copy.save,
+                        ),
+                      ),
                     ),
-                    onPressed: _save,
-                    child: Text(
-                      widget.isNewChild
-                          ? copy.t('إضافة الطفل ✨', 'Add child ✨')
-                          : copy.save,
-                    ),
-                  ),
+                    if (_isKid && !widget.isNewChild) ...[
+                      const SizedBox(height: 6),
+                      SizedBox(
+                        width: double.infinity,
+                        child: TextButton.icon(
+                          onPressed: _removeChild,
+                          style: TextButton.styleFrom(
+                            foregroundColor: dangerColor,
+                          ),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 19,
+                          ),
+                          label: Text(
+                            copy.t('حذف الطفل', 'Remove child'),
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ],
                 ),
               ),
             ),
-            if (_isKid &&
-                !widget.isNewChild &&
-                ref.watch(kidProfilesProvider).length > 1)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 8),
-                child: TextButton.icon(
-                  onPressed: _removeChild,
-                  style: TextButton.styleFrom(foregroundColor: dangerColor),
-                  icon: const Icon(Icons.delete_outline_rounded, size: 18),
-                  label: Text(copy.t('حذف الطفل', 'Remove child')),
-                ),
-              ),
           ],
         ),
       ),

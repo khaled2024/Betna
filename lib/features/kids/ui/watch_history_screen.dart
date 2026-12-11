@@ -3,7 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/cached_image.dart';
 import '../../../core/ui/fancy.dart';
@@ -159,15 +159,34 @@ class _HistoryTile extends StatelessWidget {
       onTap: onTap,
       leading: ClipRRect(
         borderRadius: BorderRadius.circular(6),
-        child: CachedImage(
-          video?.thumbnailUrl ??
-              'https://i.ytimg.com/vi/$youtubeId/mqdefault.jpg',
-          width: 40,
-          height: 30,
-          fit: BoxFit.cover,
-          errorBuilder: (_, _, _) =>
-              const Icon(AppIcons.video, color: CupertinoColors.systemGrey),
-        ),
+        child: () {
+          final thumb = video != null
+              ? video!.thumbnailUrl
+              : (youtubeId.startsWith('tt_') || youtubeId.startsWith('local_')
+                    ? ''
+                    : 'https://i.ytimg.com/vi/$youtubeId/mqdefault.jpg');
+          if (thumb.isEmpty) {
+            return Container(
+              width: 40,
+              height: 30,
+              color: (video?.source.color ?? CupertinoColors.systemGrey)
+                  .withValues(alpha: 0.16),
+              alignment: Alignment.center,
+              child: Text(
+                video?.source.emoji ?? '🎬',
+                style: const TextStyle(fontSize: 15),
+              ),
+            );
+          }
+          return CachedImage(
+            thumb,
+            width: 40,
+            height: 30,
+            fit: BoxFit.cover,
+            errorBuilder: (_, _, _) =>
+                const Icon(AppIcons.video, color: CupertinoColors.systemGrey),
+          );
+        }(),
       ),
       title: Text(
         video?.title ?? removedLabel,

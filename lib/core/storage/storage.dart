@@ -7,22 +7,29 @@ class Storage {
   Storage._();
 
   static Box<String>? _box;
+  static final Map<String, Object?> _decodedCache = {};
 
   static bool get isReady => _box != null;
 
   static Future<void> init() async {
     await Hive.initFlutter();
+    _decodedCache.clear();
     _box = await Hive.openBox<String>('home');
   }
 
   static Future<void> initForTest(String path) async {
     Hive.init(path);
+    _decodedCache.clear();
     _box = await Hive.openBox<String>('home_test');
   }
 
   static dynamic read(String key) {
+    if (_decodedCache.containsKey(key)) return _decodedCache[key];
     final raw = _box?.get(key);
-    return raw == null ? null : jsonDecode(raw);
+    if (raw == null) return null;
+    final decoded = jsonDecode(raw);
+    _decodedCache[key] = decoded;
+    return decoded;
   }
 
   static Future<void> write(String key, Object? value) async {
@@ -30,7 +37,9 @@ class Storage {
     if (box == null) {
       throw StateError('Storage.init() must run before write');
     }
-    await box.put(key, jsonEncode(value));
+    final encoded = jsonEncode(value);
+    _decodedCache.remove(key);
+    await box.put(key, encoded);
   }
 }
 
@@ -49,6 +58,7 @@ abstract final class StorageKeys {
   static const appPersona = 'app_persona';
   static const appLanguage = 'app_language';
   static const appThemeMode = 'app_theme_mode';
+  static const splashSoundEnabled = 'splash_sound_enabled';
   static const stars = 'stars';
   static const budget = 'budget';
   static const notes = 'notes';
@@ -70,7 +80,13 @@ abstract final class StorageKeys {
   static const kidPet = 'kid_pet';
   static const scavengerScore = 'scavenger_score';
   static const kidArt = 'kid_art';
+  static const jigsawStars = 'jigsaw_stars';
   static const duaProgress = 'dua_progress';
   static const duaVoices = 'dua_voices';
   static const biometricUnlock = 'biometric_unlock';
+  static const wuduProgress = 'wudu_progress';
+  static const wuduVoices = 'wudu_voices';
+  static const onboardingDone = 'onboarding_done';
+  static const spotlightProfilesDone = 'spotlight_profiles_done';
+  static const spotlightMomDone = 'spotlight_mom_done';
 }

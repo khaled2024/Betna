@@ -129,11 +129,15 @@ class _FloatingMotionState extends State<FloatingMotion> with SingleTickerProvid
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _curve,
-      builder: (context, child) =>
-          Transform.translate(offset: Offset(0, -widget.distance * _curve.value), child: child),
-      child: widget.child,
+    return RepaintBoundary(
+      child: AnimatedBuilder(
+        animation: _curve,
+        builder: (context, child) => Transform.translate(
+          offset: Offset(0, -widget.distance * _curve.value),
+          child: child,
+        ),
+        child: widget.child,
+      ),
     );
   }
 }
@@ -151,6 +155,25 @@ class EmojiIcon extends StatelessWidget {
   final String emoji;
   final double size;
 
+  static Set<String>? _bundledEmojiAssets;
+  static final Map<String, String?> _resolvedCache = {};
+
+  /// Preloads the set of bundled emoji SVG paths once so [EmojiIcon] never
+  /// triggers failed asset-load retries during widget builds.
+  static Future<void> warmAssetManifest() async {
+    if (_bundledEmojiAssets != null) return;
+    try {
+      final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+      _bundledEmojiAssets = manifest
+          .listAssets()
+          .where((a) => a.startsWith('assets/emoji/'))
+          .toSet();
+      _resolvedCache.clear();
+    } catch (_) {
+      // Fall back quietly to lazy resolution (e.g. headless unit tests).
+    }
+  }
+
   /// Twemoji file names drop U+FE0F unless the emoji is a ZWJ sequence.
   static String assetFor(String emoji, {bool keepVariation = false}) {
     var codes = emoji.runes.toList();
@@ -160,8 +183,35 @@ class EmojiIcon extends StatelessWidget {
     return 'assets/emoji/${codes.map((c) => c.toRadixString(16)).join('-')}.svg';
   }
 
+  /// Resolves the bundled emoji asset path via the preloaded manifest when
+  /// available (`''` means confirmed missing; `null` means manifest not loaded).
+  static String? resolveAssetIfKnown(String emoji) {
+    final assets = _bundledEmojiAssets;
+    if (assets == null) return null;
+    return _resolvedCache.putIfAbsent(emoji, () {
+      final primary = assetFor(emoji);
+      if (assets.contains(primary)) return primary;
+      final withFe0f = assetFor(emoji, keepVariation: true);
+      if (withFe0f != primary && assets.contains(withFe0f)) return withFe0f;
+      return '';
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
+    final cached = resolveAssetIfKnown(emoji);
+    if (cached != null) {
+      if (cached.isEmpty) {
+        return _EmojiGlyphFallback(emoji: emoji, size: size);
+      }
+      return SvgPicture.asset(
+        cached,
+        width: size,
+        height: size,
+        errorBuilder: (_, _, _) => _EmojiGlyphFallback(emoji: emoji, size: size),
+      );
+    }
+
     final primary = assetFor(emoji);
     final withFe0f = assetFor(emoji, keepVariation: true);
     return SvgPicture.asset(

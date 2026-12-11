@@ -1,9 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/storage/storage.dart';
 import '../../profiles/logic/profiles_provider.dart';
-import '../pet/pet_provider.dart';
+import '../pet/logic/pet_provider.dart';
 
 class StarBehavior {
   const StarBehavior(this.emoji, this.label);

@@ -2,32 +2,35 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/dates.dart';
+import '../../../app/theme.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/ui/app_icons.dart';
+import '../../../core/ui/app_popups.dart';
 import '../../../core/ui/motion.dart';
 import '../../downloads/logic/downloads_provider.dart';
 import '../../profiles/data/profile.dart';
 import '../../profiles/logic/profiles_provider.dart';
 import '../../profiles/ui/avatar_view.dart';
-import '../../meals/logic/lunch_days.dart';
-import '../../meals/ui/lunch_child_screen.dart';
-import '../../meals/ui/lunch_pack_art.dart';
+import '../../lunch_box/logic/lunch_days.dart';
+import '../../lunch_box/ui/lunch_child_screen.dart';
+import '../../lunch_box/ui/lunch_pack_art.dart';
 import '../../settings/logic/app_language_provider.dart';
-import '../bedtime/bedtime_gate.dart';
-import '../bedtime/bedtime_story_screen.dart';
-import '../duas/duas_screen.dart';
+import '../bedtime/logic/bedtime_gate.dart';
+import '../bedtime/ui/bedtime_story_screen.dart';
+import '../duas/ui/duas_screen.dart';
 import '../games/ui/game_toast.dart';
 import '../games/ui/games_hub_screen.dart';
 import '../games/ui/scavenger_game_screen.dart';
 import '../games/ui/soft_game_route.dart';
 import '../logic/kids_providers.dart';
 import '../logic/stars_provider.dart';
-import '../morning/morning_routine_screen.dart';
-import '../pet/pet_models.dart';
-import '../pet/pet_provider.dart';
-import '../pet/pet_screen.dart';
-import '../stories/kid_hero_story_screen.dart';
-import 'kids_coloring_screen.dart';
+import '../morning/ui/morning_routine_screen.dart';
+import '../pet/data/pet_models.dart';
+import '../pet/logic/pet_provider.dart';
+import '../pet/ui/pet_screen.dart';
+import '../stories/ui/kid_hero_story_screen.dart';
+import '../wudu/ui/wudu_screen.dart';
+import '../../coloring/ui/kids_coloring_screen.dart';
 import 'pin_dialog.dart';
 import 'player/kids_player_screen.dart';
 import 'time_up_screen.dart';
@@ -139,68 +142,48 @@ class KidsPickScreen extends ConsumerWidget {
     }
 
     HapticFeedback.selectionClick();
-    final picked = await showModalBottomSheet<int>(
+    final picked = await showAppBottomSheet<int>(
       context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        margin: const EdgeInsets.all(14),
-        padding: EdgeInsets.fromLTRB(
-          16,
-          14,
-          16,
-          MediaQuery.paddingOf(ctx).bottom + 14,
-        ),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(28),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: 38,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.black12,
-                borderRadius: BorderRadius.circular(99),
-              ),
+      wrapInFrame: true,
+      floating: true,
+      showDragHandle: true,
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            copy.t('مين هيلعب دلوقتي؟', 'Who’s playing now?'),
+            style: TextStyle(
+              color: inkOf(ctx),
+              fontSize: 18,
+              fontWeight: FontWeight.w900,
             ),
-            const SizedBox(height: 12),
-            Text(
-              copy.t('مين هيلعب دلوقتي؟', 'Who’s playing now?'),
-              style: const TextStyle(
-                color: _ink,
-                fontSize: 18,
-                fontWeight: FontWeight.w900,
+          ),
+          const SizedBox(height: 12),
+          for (var i = 0; i < kids.length; i++)
+            ListTile(
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(18),
               ),
+              selected: i == active,
+              selectedTileColor: kids[i].accent.withValues(alpha: 0.16),
+              leading: AvatarView(
+                profile: kids[i],
+                size: 42,
+                color: kids[i].accent,
+              ),
+              title: Text(
+                kids[i].name,
+                style: TextStyle(
+                  color: inkOf(ctx),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+              trailing: i == active
+                  ? Icon(Icons.check_circle_rounded, color: kids[i].accent)
+                  : null,
+              onTap: () => Navigator.pop(ctx, i),
             ),
-            const SizedBox(height: 12),
-            for (var i = 0; i < kids.length; i++)
-              ListTile(
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                selected: i == active,
-                selectedTileColor: kids[i].accent.withValues(alpha: 0.12),
-                leading: AvatarView(
-                  profile: kids[i],
-                  size: 42,
-                  color: kids[i].accent,
-                ),
-                title: Text(
-                  kids[i].name,
-                  style: const TextStyle(
-                    color: _ink,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
-                trailing: i == active
-                    ? Icon(Icons.check_circle_rounded, color: kids[i].accent)
-                    : null,
-                onTap: () => Navigator.pop(ctx, i),
-              ),
-          ],
-        ),
+        ],
       ),
     );
     if (picked == null || picked == active || !context.mounted) return;
@@ -218,21 +201,24 @@ class KidsPickScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final copy = ref.watch(appCopyProvider);
     final accent = ref.watch(kidAccentProvider);
-    final kid = ref.watch(profilesProvider)[ProfileId.kid]!;
+    final kid = ref.watch(profilesProvider.select((p) => p[ProfileId.kid]!));
     final kids = ref.watch(kidProfilesProvider);
     final activeIndex = ref.watch(activeChildIndexProvider);
     final otherKid = kids.length > 1
         ? kids[(activeIndex + 1) % kids.length]
         : null;
-    final settings = ref.watch(kidSettingsProvider);
-    final videos = ref.watch(kidVideosProvider);
+    final showGames = ref.watch(
+      kidSettingsProvider.select((s) => s.gamesEnabled),
+    );
+    final videoCount = ref.watch(kidVideosProvider.select((v) => v.length));
     final pet = ref.watch(petProvider);
-    final starsToday = ref.watch(starsProvider).todayStars.length;
-    final hasVideos = videos.isNotEmpty;
-    final showGames = settings.gamesEnabled;
+    final starsToday = ref.watch(
+      starsProvider.select((s) => s.todayStars.length),
+    );
+    final hasVideos = videoCount > 0;
+    final todayKey = dateKey(dateOnly(DateTime.now()));
     final todayFoods = lunchFoods(
-      ref.watch(lunchDaysProvider)[dateKey(dateOnly(DateTime.now()))] ??
-          const [],
+      ref.watch(lunchDaysProvider.select((d) => d[todayKey] ?? const <String>[])),
     );
 
     final lunchTitle = copy.g('علبة النهاردة', 'علبة النهاردة', 'Today’s box');
@@ -246,7 +232,7 @@ class KidsPickScreen extends ConsumerWidget {
         emoji: '🎬',
         title: copy.kidsPickVideos,
         subtitle: hasVideos
-            ? copy.kidsPickVideosReady(videos.length)
+            ? copy.kidsPickVideosReady(videoCount)
             : copy.kidsPickVideosEmpty,
         wash: const Color(0xFFFFD6E6),
         ink: const Color(0xFFD63B78),
@@ -286,6 +272,20 @@ class KidsPickScreen extends ConsumerWidget {
         wash: const Color(0xFFFFE7B8),
         ink: const Color(0xFFE08A12),
         onTap: () => _openColoring(context),
+      ),
+      _Activity(
+        emoji: '💧',
+        title: copy.t('تعلّم الوضوء', 'Learn Wudu'),
+        subtitle: copy.t(
+          'خطوة بخطوة بالصوت واكسب نجمة',
+          'Step-by-step with voice & stars',
+        ),
+        wash: const Color(0xFFD8F3FF),
+        ink: const Color(0xFF0284C7),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          Navigator.push(context, wuduScreenRoute());
+        },
       ),
       _Activity(
         emoji: '🤲',
@@ -339,14 +339,25 @@ class KidsPickScreen extends ConsumerWidget {
       ),
     ];
 
+    final dark = isDarkOf(context);
     return _PinOnExit(
       builder: (leave) => Scaffold(
         body: DecoratedBox(
-          decoration: const BoxDecoration(
+          decoration: BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFFF4FAFF), Color(0xFFE7F3FF), Color(0xFFF8FBFF)],
+              colors: dark
+                  ? const [
+                      Color(0xFF12101A),
+                      Color(0xFF181427),
+                      Color(0xFF12101A),
+                    ]
+                  : const [
+                      Color(0xFFF4FAFF),
+                      Color(0xFFE7F3FF),
+                      Color(0xFFF8FBFF),
+                    ],
             ),
           ),
           child: Stack(
@@ -355,12 +366,20 @@ class KidsPickScreen extends ConsumerWidget {
               Positioned(
                 top: -80,
                 left: -60,
-                child: _Blob(color: accent.withValues(alpha: 0.16), size: 230),
+                child: _Blob(
+                  color: accent.withValues(alpha: dark ? 0.14 : 0.16),
+                  size: 230,
+                ),
               ),
-              const Positioned(
+              Positioned(
                 top: 180,
                 right: -70,
-                child: _Blob(color: Color(0x66FFD0E2), size: 190),
+                child: _Blob(
+                  color: dark
+                      ? const Color(0x22FF7EB3)
+                      : const Color(0x66FFD0E2),
+                  size: 190,
+                ),
               ),
               SafeArea(
                 child: Padding(
@@ -560,19 +579,25 @@ class _PickHeader extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     return Row(
       children: [
         Tooltip(
           message: backLabel,
           child: DecoratedBox(
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: dark ? const Color(0xFF231E2E) : Colors.white,
               shape: BoxShape.circle,
+              border: dark
+                  ? Border.all(color: accent.withValues(alpha: 0.3))
+                  : null,
               boxShadow: [
                 BoxShadow(
-                  color: Color(0x14243047),
+                  color: dark
+                      ? const Color(0x40000000)
+                      : const Color(0x14243047),
                   blurRadius: 12,
-                  offset: Offset(0, 4),
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
@@ -600,8 +625,8 @@ class _PickHeader extends StatelessWidget {
                 title,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: _ink,
+                style: TextStyle(
+                  color: inkOf(context),
                   fontSize: 28,
                   fontWeight: FontWeight.w800,
                   height: 1.1,
@@ -612,8 +637,8 @@ class _PickHeader extends StatelessWidget {
                 subtitle,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  color: _muted,
+                style: TextStyle(
+                  color: mutedInkOf(context),
                   fontSize: 14,
                   fontWeight: FontWeight.w600,
                 ),
@@ -630,17 +655,19 @@ class _PickHeader extends StatelessWidget {
               child: Container(
                 padding: const EdgeInsets.fromLTRB(5, 4, 8, 4),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: dark ? const Color(0xFF231E2E) : Colors.white,
                   borderRadius: BorderRadius.circular(99),
                   border: Border.all(
-                    color: accent.withValues(alpha: 0.25),
+                    color: accent.withValues(alpha: dark ? 0.38 : 0.25),
                     width: 1.5,
                   ),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x16243047),
+                      color: dark
+                          ? const Color(0x40000000)
+                          : const Color(0x16243047),
                       blurRadius: 12,
-                      offset: Offset(0, 4),
+                      offset: const Offset(0, 4),
                     ),
                   ],
                 ),
@@ -697,21 +724,24 @@ class _LunchCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasFood = foods.isNotEmpty;
+    final dark = isDarkOf(context);
     return Pressable(
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xFFFFFBF5), Color(0xFFFFF2E2)],
+            colors: dark
+                ? const [Color(0xFF282028), Color(0xFF1E1924)]
+                : const [Color(0xFFFFFBF5), Color(0xFFFFF2E2)],
           ),
           borderRadius: BorderRadius.circular(26),
           border: Border.all(
-            color: const Color(0xFFE08A12).withValues(alpha: 0.25),
+            color: const Color(0xFFE08A12).withValues(alpha: dark ? 0.35 : 0.25),
             width: 1.5,
           ),
-          boxShadow: _cardShadow,
+          boxShadow: dark ? softShadowOf(context) : _cardShadow,
         ),
         padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
         child: Column(
@@ -738,7 +768,7 @@ class _LunchCard extends StatelessWidget {
                     ],
                   ),
                   alignment: Alignment.center,
-                  child: const Text('🍱', style: TextStyle(fontSize: 28)),
+                  child: const Text('🥪', style: TextStyle(fontSize: 28)),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -752,8 +782,8 @@ class _LunchCard extends StatelessWidget {
                               title,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: _ink,
+                              style: TextStyle(
+                                color: inkOf(context),
                                 fontSize: 17,
                                 fontWeight: FontWeight.w900,
                               ),
@@ -768,13 +798,15 @@ class _LunchCard extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFE07A22)
-                                    .withValues(alpha: 0.14),
+                                    .withValues(alpha: dark ? 0.24 : 0.14),
                                 borderRadius: BorderRadius.circular(99),
                               ),
                               child: Text(
                                 countLabel,
-                                style: const TextStyle(
-                                  color: Color(0xFFB5540E),
+                                style: TextStyle(
+                                  color: dark
+                                      ? const Color(0xFFFFB74D)
+                                      : const Color(0xFFB5540E),
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w800,
                                 ),
@@ -788,8 +820,8 @@ class _LunchCard extends StatelessWidget {
                         hasFood ? ctaLabel : empty,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: _muted,
+                        style: TextStyle(
+                          color: mutedInkOf(context),
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
                         ),
@@ -814,12 +846,12 @@ class _LunchCard extends StatelessWidget {
                         vertical: 4,
                       ),
                       decoration: BoxDecoration(
-                        color: food.corner.well(false),
+                        color: food.corner.well(dark),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
                           color: food.corner
-                              .ink(false)
-                              .withValues(alpha: 0.18),
+                              .ink(dark)
+                              .withValues(alpha: 0.24),
                         ),
                       ),
                       child: Row(
@@ -835,8 +867,8 @@ class _LunchCard extends StatelessWidget {
                           const SizedBox(width: 4),
                           Text(
                             food.title(arabic),
-                            style: const TextStyle(
-                              color: _ink,
+                            style: TextStyle(
+                              color: inkOf(context),
                               fontSize: 12,
                               fontWeight: FontWeight.w800,
                             ),
@@ -973,8 +1005,11 @@ class _FeaturedCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     final icon = _EmojiPlate(emoji: activity.emoji, size: 76);
     final softEnd = Color.lerp(activity.wash, Colors.white, 0.42)!;
+    final darkStart = Color.lerp(const Color(0xFF1F1A2B), activity.ink, 0.24)!;
+    const darkEnd = Color(0xFF1A1624);
     return Pressable(
       onTap: activity.onTap,
       child: Opacity(
@@ -985,16 +1020,20 @@ class _FeaturedCard extends StatelessWidget {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [activity.wash, softEnd],
+              colors: dark ? [darkStart, darkEnd] : [activity.wash, softEnd],
             ),
             borderRadius: BorderRadius.circular(28),
             border: Border.all(
-              color: Colors.white.withValues(alpha: 0.85),
+              color: dark
+                  ? activity.ink.withValues(alpha: 0.34)
+                  : Colors.white.withValues(alpha: 0.85),
               width: 1.5,
             ),
             boxShadow: [
               BoxShadow(
-                color: activity.ink.withValues(alpha: 0.16),
+                color: dark
+                    ? const Color(0x44000000)
+                    : activity.ink.withValues(alpha: 0.16),
                 blurRadius: 24,
                 offset: const Offset(0, 10),
               ),
@@ -1011,7 +1050,7 @@ class _FeaturedCard extends StatelessWidget {
                     height: 110,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: activity.ink.withValues(alpha: 0.08),
+                      color: activity.ink.withValues(alpha: dark ? 0.16 : 0.08),
                     ),
                   ),
                 ),
@@ -1030,8 +1069,8 @@ class _FeaturedCard extends StatelessWidget {
                             activity.title,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: _ink,
+                            style: TextStyle(
+                              color: inkOf(context),
                               fontSize: 23,
                               fontWeight: FontWeight.w900,
                               height: 1.15,
@@ -1042,8 +1081,8 @@ class _FeaturedCard extends StatelessWidget {
                             activity.subtitle,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: _muted,
+                            style: TextStyle(
+                              color: mutedInkOf(context),
                               fontSize: 14,
                               fontWeight: FontWeight.w600,
                             ),
@@ -1072,7 +1111,10 @@ class _TileCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     final softEnd = Color.lerp(activity.wash, Colors.white, 0.45)!;
+    final darkStart = Color.lerp(const Color(0xFF1F1A2B), activity.ink, 0.22)!;
+    const darkEnd = Color(0xFF1A1624);
     return Pressable(
       onTap: activity.onTap,
       child: Opacity(
@@ -1084,16 +1126,20 @@ class _TileCard extends StatelessWidget {
               gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [activity.wash, softEnd],
+                colors: dark ? [darkStart, darkEnd] : [activity.wash, softEnd],
               ),
               borderRadius: BorderRadius.circular(28),
               border: Border.all(
-                color: Colors.white.withValues(alpha: 0.85),
+                color: dark
+                    ? activity.ink.withValues(alpha: 0.32)
+                    : Colors.white.withValues(alpha: 0.85),
                 width: 1.5,
               ),
               boxShadow: [
                 BoxShadow(
-                  color: activity.ink.withValues(alpha: 0.14),
+                  color: dark
+                      ? const Color(0x40000000)
+                      : activity.ink.withValues(alpha: 0.14),
                   blurRadius: 20,
                   offset: const Offset(0, 9),
                 ),
@@ -1110,7 +1156,7 @@ class _TileCard extends StatelessWidget {
                       height: 86,
                       decoration: BoxDecoration(
                         shape: BoxShape.circle,
-                        color: activity.ink.withValues(alpha: 0.08),
+                        color: activity.ink.withValues(alpha: dark ? 0.16 : 0.08),
                       ),
                     ),
                   ),
@@ -1128,7 +1174,7 @@ class _TileCard extends StatelessWidget {
                         softWrap: true,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: _ink,
+                          color: inkOf(context),
                           fontSize: roomy ? 20 : 16,
                           fontWeight: FontWeight.w900,
                           height: 1.2,
@@ -1141,7 +1187,7 @@ class _TileCard extends StatelessWidget {
                         softWrap: true,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          color: _muted,
+                          color: mutedInkOf(context),
                           fontSize: roomy ? 14 : 12.5,
                           fontWeight: FontWeight.w600,
                           height: 1.25,
@@ -1167,17 +1213,20 @@ class _EmojiPlate extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.88),
+        color: dark
+            ? const Color(0xFF2B253B)
+            : Colors.white.withValues(alpha: 0.88),
         borderRadius: BorderRadius.circular(size * 0.32),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-            color: Color(0x10243047),
+            color: dark ? const Color(0x38000000) : const Color(0x10243047),
             blurRadius: 10,
-            offset: Offset(0, 4),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
@@ -1226,6 +1275,7 @@ class _BuddyHeroBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     final accent = pet.species.accent();
     final wash = pet.species.wash();
     return Pressable(
@@ -1236,16 +1286,23 @@ class _BuddyHeroBanner extends StatelessWidget {
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [wash, Colors.white],
+            colors: dark
+                ? [
+                    Color.lerp(const Color(0xFF211C30), accent, 0.24)!,
+                    const Color(0xFF1A1624),
+                  ]
+                : [wash, Colors.white],
           ),
           borderRadius: BorderRadius.circular(28),
           border: Border.all(
-            color: accent.withValues(alpha: 0.32),
+            color: accent.withValues(alpha: dark ? 0.42 : 0.32),
             width: 1.6,
           ),
           boxShadow: [
             BoxShadow(
-              color: accent.withValues(alpha: 0.18),
+              color: dark
+                  ? const Color(0x44000000)
+                  : accent.withValues(alpha: 0.18),
               blurRadius: 22,
               offset: const Offset(0, 10),
             ),
@@ -1260,9 +1317,9 @@ class _BuddyHeroBanner extends StatelessWidget {
                 height: 62,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: Colors.white,
+                  color: dark ? const Color(0xFF2A2438) : Colors.white,
                   border: Border.all(
-                    color: accent.withValues(alpha: 0.3),
+                    color: accent.withValues(alpha: dark ? 0.48 : 0.3),
                     width: 2.5,
                   ),
                 ),
@@ -1282,8 +1339,8 @@ class _BuddyHeroBanner extends StatelessWidget {
                           pet.displayName(arabic: arabic),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: _ink,
+                          style: TextStyle(
+                            color: inkOf(context),
                             fontSize: 18,
                             fontWeight: FontWeight.w900,
                           ),
@@ -1296,7 +1353,7 @@ class _BuddyHeroBanner extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.16),
+                          color: accent.withValues(alpha: dark ? 0.24 : 0.16),
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Text(
@@ -1315,13 +1372,17 @@ class _BuddyHeroBanner extends StatelessWidget {
                           vertical: 2,
                         ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFFFF1C9),
+                          color: dark
+                              ? const Color(0x33F59E0B)
+                              : const Color(0xFFFFF1C9),
                           borderRadius: BorderRadius.circular(99),
                         ),
                         child: Text(
                           '⭐ $starsToday',
-                          style: const TextStyle(
-                            color: Color(0xFF9C6500),
+                          style: TextStyle(
+                            color: dark
+                                ? const Color(0xFFFFD166)
+                                : const Color(0xFF9C6500),
                             fontSize: 11.5,
                             fontWeight: FontWeight.w900,
                           ),
@@ -1335,7 +1396,7 @@ class _BuddyHeroBanner extends StatelessWidget {
                     child: LinearProgressIndicator(
                       value: pet.stageProgress,
                       minHeight: 7,
-                      backgroundColor: accent.withValues(alpha: 0.15),
+                      backgroundColor: accent.withValues(alpha: 0.18),
                       valueColor: AlwaysStoppedAnimation(accent),
                     ),
                   ),
@@ -1344,8 +1405,8 @@ class _BuddyHeroBanner extends StatelessWidget {
                     '${pet.stageTitle(arabic: arabic)} • ${arabic ? 'اضغط عشان تلعب معاه!' : 'Tap to play & feed!'}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      color: _muted,
+                    style: TextStyle(
+                      color: mutedInkOf(context),
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
                     ),

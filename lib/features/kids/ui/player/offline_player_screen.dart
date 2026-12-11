@@ -72,7 +72,11 @@ class _OfflinePlayerScreenState extends ConsumerState<OfflinePlayerScreen>
     final downloads = ref.read(downloadsProvider);
     _videos = [
       for (final v in ref.read(kidVideosProvider))
-        if (downloads[v.youtubeId]?.isDone ?? false) v,
+        if ((downloads[v.youtubeId]?.isDone ?? false) ||
+            (v.isLocal &&
+                v.localPath != null &&
+                File(v.localPath!).existsSync()))
+          v,
     ];
     if (settings.shuffle && widget.startId == null) _videos.shuffle();
     final start = _videos.indexWhere((v) => v.youtubeId == widget.startId);
@@ -107,9 +111,11 @@ class _OfflinePlayerScreenState extends ConsumerState<OfflinePlayerScreen>
     }
     for (final id in keep) {
       if (_controllers.containsKey(id) || _broken.contains(id)) continue;
-      final controller = VideoPlayerController.file(
-        File('${_dir!.path}/$id.mp4'),
-      );
+      final vid = _videos.firstWhere((v) => v.youtubeId == id);
+      final file = vid.isLocal && vid.localPath != null
+          ? File(vid.localPath!)
+          : File('${_dir!.path}/$id.mp4');
+      final controller = VideoPlayerController.file(file);
       _controllers[id] = controller;
       controller.addListener(() => _onValue(id, controller));
       controller

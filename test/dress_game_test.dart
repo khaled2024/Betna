@@ -40,6 +40,27 @@ void main() {
     expect(look.shirtId, shirt.id);
   });
 
+  test('catalog has 60+ items across 9 slots and 10 curated style presets', () {
+    expect(DressSlot.values.length, 9);
+    expect(dressCatalog.length, greaterThanOrEqualTo(60));
+    expect(dressPresets.length, 10);
+
+    for (final preset in dressPresets) {
+      expect(preset.outfit.hasAny, isTrue);
+      for (final slot in DressSlot.values) {
+        final id = preset.outfit.idFor(slot);
+        if (id != null) {
+          expect(dressPieceById(id), isNotNull, reason: 'preset ${preset.id} unknown $id');
+        }
+      }
+    }
+
+    final randGirl = DollOutfit.random(isBoy: false);
+    final randBoy = DollOutfit.random(isBoy: true);
+    expect(randGirl.shirtId, isNotNull);
+    expect(randBoy.shirtId, isNotNull);
+  });
+
   testWidgets('the dress toy fits a phone and a wide window', (tester) async {
     final semantics = tester.ensureSemantics();
     addTearDown(() => tester.binding.setSurfaceSize(null));

@@ -12,6 +12,7 @@ class CachedImage extends StatelessWidget {
     this.height,
     this.fit,
     this.gaplessPlayback = false,
+    this.memCacheWidth,
     this.errorBuilder,
   });
 
@@ -20,6 +21,7 @@ class CachedImage extends StatelessWidget {
   final double? height;
   final BoxFit? fit;
   final bool gaplessPlayback;
+  final int? memCacheWidth;
   final ImageErrorWidgetBuilder? errorBuilder;
 
   @override
@@ -27,12 +29,18 @@ class CachedImage extends StatelessWidget {
     if (url.isEmpty) {
       return errorBuilder?.call(context, Exception('empty'), null) ?? const SizedBox.shrink();
     }
+    final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+    final resolvedMemWidth = memCacheWidth ??
+        (width != null && width!.isFinite && width! > 0
+            ? (width! * dpr).round().clamp(120, 960)
+            : 720);
     return CachedNetworkImage(
       imageUrl: url,
       cacheManager: thumbCache,
       width: width,
       height: height,
       fit: fit,
+      memCacheWidth: resolvedMemWidth,
       useOldImageOnUrlChange: gaplessPlayback,
       // A fade replays even when the file is already on disk, so a swipe looks uncached.
       fadeInDuration: Duration.zero,

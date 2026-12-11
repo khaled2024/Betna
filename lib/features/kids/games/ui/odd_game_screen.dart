@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../profiles/logic/profiles_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
@@ -12,7 +14,8 @@ import '../logic/games_provider.dart';
 import 'game_toast.dart';
 import 'kids_play_frame.dart';
 
-/// Tap the picture that does not match the others. Offline, no voice.
+/// Jungle Detective Odd-One-Out game with 3D spotlight tiles, wrong-tap shake,
+/// and live combo streaks.
 class OddGameScreen extends ConsumerStatefulWidget {
   const OddGameScreen({super.key, required this.level, this.seed});
 
@@ -27,12 +30,21 @@ class _OddGameScreenState extends ConsumerState<OddGameScreen> {
   late OddPuzzle _puzzle;
   var _salt = 0;
   var _solved = 0;
+  var _streak = 0;
   var _won = false;
+  int? _wrongIndex;
+  Timer? _wrongReset;
 
   @override
   void initState() {
     super.initState();
     _puzzle = _deal();
+  }
+
+  @override
+  void dispose() {
+    _wrongReset?.cancel();
+    super.dispose();
   }
 
   int get _level {
@@ -53,6 +65,14 @@ class _OddGameScreenState extends ConsumerState<OddGameScreen> {
     final copy = ref.read(appCopyProvider);
     if (!_puzzle.correct(index)) {
       HapticFeedback.lightImpact();
+      _wrongReset?.cancel();
+      setState(() {
+        _streak = 0;
+        _wrongIndex = index;
+      });
+      _wrongReset = Timer(const Duration(milliseconds: 420), () {
+        if (mounted) setState(() => _wrongIndex = null);
+      });
       showGameToast(
         context,
         emoji: _puzzle.tiles[index],
@@ -61,9 +81,13 @@ class _OddGameScreenState extends ConsumerState<OddGameScreen> {
       return;
     }
     HapticFeedback.mediumImpact();
+    _wrongReset?.cancel();
+    final nextStreak = _streak + 1;
     if (_solved + 1 >= oddRoundsToClear) {
       setState(() {
         _solved++;
+        _streak = nextStreak;
+        _wrongIndex = null;
         _won = true;
       });
       showGameToast(context, emoji: '🎉', message: copy.memoryWinTitle);
@@ -77,15 +101,20 @@ class _OddGameScreenState extends ConsumerState<OddGameScreen> {
     );
     setState(() {
       _solved++;
+      _streak = nextStreak;
+      _wrongIndex = null;
       _salt++;
       _puzzle = _deal();
     });
   }
 
   void _again() {
+    _wrongReset?.cancel();
     setState(() {
       _won = false;
       _solved = 0;
+      _streak = 0;
+      _wrongIndex = null;
       _salt++;
       _puzzle = _deal();
     });
@@ -95,79 +124,87 @@ class _OddGameScreenState extends ConsumerState<OddGameScreen> {
   Widget build(BuildContext context) {
     final copy = ref.watch(appCopyProvider);
     final accent = ref.watch(kidAccentProvider);
+    final dark = isDarkOf(context);
     final last = _level >= oddTileCounts.length - 1;
+    const coral = Color(0xFFE06A4A);
 
     return KidsPlayFrame(
       title: '${copy.oddGameTitle} · ${copy.memoryLevelName(_level)}',
+      world: GameWorld.safari,
       child: Column(
         children: [
-          KidsRoundDots(
-            filled: _solved,
-            total: oddRoundsToClear,
-            color: const Color(0xFFE06A4A),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              KidsRoundDots(
+                filled: _solved,
+                total: oddRoundsToClear,
+                color: coral,
+              ),
+              if (_streak >= 2) ...[
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: ArcadeStreakBadge(streak: _streak),
+                ),
+              ],
+            ],
           ),
-          Text(
-            copy.oddGamePrompt,
-            style: const TextStyle(
-              color: Color(0xFF3D3550),
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
+          ArcadePromptPill(
+            emoji: '🕵️',
+            text: copy.oddGamePrompt,
+            accent: coral,
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final columns = oddGridColumns(_puzzle.tiles.length);
-                final board = min(constraints.maxWidth, 640.0);
-                return Align(
-                  alignment: Alignment.topCenter,
+                final board = min(constraints.maxWidth, 620.0);
+                return Center(
                   child: SizedBox(
                     width: board,
-                    child: GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(20, 8, 20, 12),
-                      physics: const NeverScrollableScrollPhysics(),
-                      shrinkWrap: true,
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: columns,
-                        mainAxisSpacing: 14,
-                        crossAxisSpacing: 14,
-                        childAspectRatio: 1,
-                      ),
-                      itemCount: _puzzle.tiles.length,
-                      itemBuilder: (context, index) {
-                        return Pressable(
-                          key: ValueKey('odd-$index-$_salt'),
-                          onTap: _won ? null : () => _tap(index),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [Colors.white, Color(0xFFFFF1EA)],
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: KidsStage(
+                        padding: const EdgeInsets.all(14),
+                        color: dark
+                            ? const Color(0xFF261E1B)
+                            : const Color(0xFFFFFAF4),
+                        borderColor: coral.withValues(alpha: dark ? 0.50 : 0.35),
+                        child: GridView.builder(
+                          physics: const NeverScrollableScrollPhysics(),
+                          shrinkWrap: true,
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                mainAxisSpacing: 14,
+                                crossAxisSpacing: 14,
+                                childAspectRatio: 1,
                               ),
-                              borderRadius: BorderRadius.circular(28),
-                              border: Border.all(
-                                color: const Color(0xFFFFD0C2),
-                                width: 2.5,
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x182A1E3C),
-                                  blurRadius: 12,
-                                  offset: Offset(0, 6),
+                          itemCount: _puzzle.tiles.length,
+                          itemBuilder: (context, index) {
+                            final state = _wrongIndex == index
+                                ? ArcadeTileState.wrong
+                                : (_won && _puzzle.correct(index))
+                                ? ArcadeTileState.correct
+                                : ArcadeTileState.idle;
+                            return ArcadeTile3D(
+                              key: ValueKey('odd-$index-$_salt'),
+                              accent: coral,
+                              state: state,
+                              radius: 26,
+                              onTap: _won ? null : () => _tap(index),
+                              child: Center(
+                                child: EmojiIcon(
+                                  _puzzle.tiles[index],
+                                  size: columns == 2 ? 68 : 54,
                                 ),
-                              ],
-                            ),
-                            child: Center(
-                              child: EmojiIcon(
-                                _puzzle.tiles[index],
-                                size: columns == 2 ? 72 : 56,
                               ),
-                            ),
-                          ),
-                        );
-                      },
+                            );
+                          },
+                        ),
+                      ),
                     ),
                   ),
                 );

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/ui/fancy.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../profiles/logic/profiles_provider.dart';
@@ -44,6 +45,8 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
   var _restLeft = 0;
   var _leaving = false;
   var _celebrated = false;
+  var _moves = 0;
+  var _streak = 0;
 
   @override
   void initState() {
@@ -142,10 +145,20 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
     final face = next.cards[index].face;
     final matched = next.matched.length > before.matched.length;
     if (matched) {
+      setState(() {
+        _moves++;
+        _streak++;
+      });
       HapticFeedback.mediumImpact();
       showGameToast(context, emoji: face.emoji, message: copy.memoryMatchWord);
       if (next.won) _celebrate();
       return;
+    }
+    if (next.pendingMismatch) {
+      setState(() {
+        _moves++;
+        _streak = 0;
+      });
     }
     HapticFeedback.selectionClick();
     showGameToast(
@@ -172,7 +185,11 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
   void _again() {
     _mismatch?.cancel();
     _celebrated = false;
-    setState(() => _board = _newBoard());
+    setState(() {
+      _moves = 0;
+      _streak = 0;
+      _board = _newBoard();
+    });
   }
 
   int? _secondsLeft() {
@@ -194,6 +211,7 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
     final last = _level >= memoryPairCounts.length - 1;
     final matchedPairs = _board.matched.length;
     final totalPairs = memoryPairCounts[_level];
+    final dark = isDarkOf(context);
 
     return PopScope(
       canPop: !_leaving,
@@ -203,14 +221,15 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                Color.lerp(accent, const Color(0xFFFFF4F8), 0.72)!,
-                kidsPlaySky,
-                Color.lerp(accent, kidsPlaySkyDeep, 0.55)!,
-              ],
+              colors: GameWorld.arcade.gradient(dark),
             ),
           ),
-          child: SafeArea(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: GameWorldBackdrop(world: GameWorld.arcade, dark: dark),
+              ),
+              SafeArea(
             child: Stack(
               children: [
                 LayoutBuilder(
@@ -242,8 +261,8 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
                                   copy.memoryLevelName(_level),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Color(0xFF243047),
+                                  style: TextStyle(
+                                    color: inkOf(context),
                                     fontSize: 22,
                                     fontWeight: FontWeight.w800,
                                   ),
@@ -260,10 +279,43 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
                             ],
                           ),
                         ),
-                        KidsRoundDots(
-                          filled: matchedPairs,
-                          total: totalPairs,
-                          color: accent,
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            KidsRoundDots(
+                              filled: matchedPairs,
+                              total: totalPairs,
+                              color: accent,
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: dark
+                                    ? Colors.white.withValues(alpha: 0.09)
+                                    : Colors.white.withValues(alpha: 0.85),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: accent.withValues(alpha: 0.35),
+                                ),
+                              ),
+                              child: Text(
+                                copy.t('محاولات: $_moves', 'Moves: $_moves'),
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w900,
+                                  color: inkOf(context),
+                                ),
+                              ),
+                            ),
+                            if (_streak >= 2) ...[
+                              const SizedBox(width: 6),
+                              ArcadeStreakBadge(streak: _streak),
+                            ],
+                          ],
                         ),
                         Expanded(
                           child: Center(
@@ -331,6 +383,8 @@ class _MemoryGameScreenState extends ConsumerState<MemoryGameScreen> {
                   ),
               ],
             ),
+          ),
+            ],
           ),
         ),
       ),
@@ -431,6 +485,7 @@ class _CardFace extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     return AnimatedContainer(
       duration: Duration(milliseconds: reduceMotion(context) ? 0 : 240),
       decoration: BoxDecoration(
@@ -438,31 +493,38 @@ class _CardFace extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: matched
-              ? [
-                  Color.lerp(accent, Colors.white, 0.72)!,
-                  Color.lerp(accent, Colors.white, 0.88)!,
-                ]
-              : const [Colors.white, Color(0xFFFFF8F2)],
+              ? (dark
+                    ? [
+                        Color.lerp(const Color(0xFF261F38), accent, 0.32)!,
+                        Color.lerp(const Color(0xFF1F1A2C), accent, 0.18)!,
+                      ]
+                    : [
+                        Color.lerp(accent, Colors.white, 0.72)!,
+                        Color.lerp(accent, Colors.white, 0.88)!,
+                      ])
+              : (dark
+                    ? const [Color(0xFF282238), Color(0xFF1F1A2B)]
+                    : const [Colors.white, Color(0xFFFFF8F2)]),
         ),
         borderRadius: BorderRadius.circular(26),
         border: Border.all(
           color: matched
-              ? accent.withValues(alpha: 0.55)
-              : const Color(0x22FFFFFF),
+              ? accent.withValues(alpha: dark ? 0.72 : 0.55)
+              : (dark ? const Color(0xFF3E3554) : const Color(0x22FFFFFF)),
           width: 3,
         ),
         boxShadow: [
           BoxShadow(
             color: matched
                 ? const Color(0xFFE0A82E)
-                : const Color(0xFFCFC6DC),
+                : (dark ? const Color(0xFF0D0A14) : const Color(0xFFCFC6DC)),
             blurRadius: 0,
             offset: const Offset(0, 5),
           ),
           BoxShadow(
             color: matched
                 ? accent.withValues(alpha: 0.3)
-                : const Color(0x222A1E3C),
+                : (dark ? const Color(0x48000000) : const Color(0x222A1E3C)),
             blurRadius: matched ? 18 : 12,
             offset: const Offset(0, 8),
           ),

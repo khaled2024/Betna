@@ -5,12 +5,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/ui/app_icons.dart';
+import '../../../core/ui/app_popups.dart';
 import '../../../core/ui/fancy.dart';
 import '../../../core/ui/ios_page.dart';
 import '../../../core/ui/motion.dart';
-import '../../../core/ui/voice_input.dart';
+import '../../../core/audio/voice_input.dart';
 import '../../settings/logic/app_language_provider.dart';
 import '../data/meal.dart';
 import '../logic/meal_planner.dart';
@@ -111,9 +112,8 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
       DateTime(now.year, now.month),
     );
     final carried = monthSpent - shopping.spent;
-    final result = await showModalBottomSheet<_SectionEdit>(
+    final result = await showAppBottomSheet<_SectionEdit>(
       context: context,
-      isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => _SectionBudgetSheet(
         item: item,
@@ -142,44 +142,21 @@ class _ShoppingListScreenState extends ConsumerState<ShoppingListScreen> {
 
   Future<void> _editBudget(double current) async {
     final copy = ref.read(appCopyProvider);
-    final controller = TextEditingController(
-      text: current == 0 ? '' : _money(current),
+    final raw = await showAppTextPrompt(
+      context,
+      title: copy.shoppingBudgetMonthly,
+      initialValue: current == 0 ? '' : _money(current),
+      placeholder: copy.budgetExamplePlaceholder,
+      suffixText: copy.currencyShort,
+      keyboardType: const TextInputType.numberWithOptions(decimal: true),
+      textAlign: TextAlign.center,
+      confirm: copy.save,
+      cancel: copy.cancel,
+      icon: AppIcons.wallet,
     );
-    final value = await showCupertinoDialog<double>(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) => CupertinoAlertDialog(
-        title: Text(copy.shoppingBudgetMonthly),
-        content: Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: CupertinoTextField(
-            controller: controller,
-            autofocus: true,
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            textAlign: TextAlign.center,
-            placeholder: copy.budgetExamplePlaceholder,
-            suffix: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 10),
-              child: Text(copy.currencyShort),
-            ),
-          ),
-        ),
-        actions: [
-          CupertinoDialogAction(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(copy.cancel),
-          ),
-          CupertinoDialogAction(
-            isDefaultAction: true,
-            onPressed: () =>
-                Navigator.pop(ctx, _parseMoney(controller.text) ?? 0),
-            child: Text(copy.save),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (value != null) await ref.read(budgetProvider.notifier).set(value);
+    if (raw != null) {
+      await ref.read(budgetProvider.notifier).set(_parseMoney(raw) ?? 0);
+    }
   }
 
   @override
@@ -1101,27 +1078,15 @@ class _SectionBudgetSheetState extends State<_SectionBudgetSheet> {
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
       child: Container(
-        decoration: BoxDecoration(
-          color: cardColorOf(context),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
-        ),
+        decoration: sheetCardDecorationOf(context),
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 16),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 16),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: hairlineOf(context),
-                      borderRadius: BorderRadius.circular(99),
-                    ),
-                  ),
-                ),
+                const AppSheetDragHandle(),
                 const SizedBox(height: 18),
                 Text(
                   copy.sectionBudgetTitle(widget.item),

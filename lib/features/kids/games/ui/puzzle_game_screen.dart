@@ -4,11 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../profiles/logic/profiles_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
-import '../../../stories/coloring/coloring_models.dart';
-import '../../../stories/coloring/coloring_store.dart';
+import '../../../coloring/data/coloring_models.dart';
+import '../../../coloring/logic/coloring_store.dart';
 import '../data/puzzle_game.dart';
 import 'game_toast.dart';
 import 'kids_play_frame.dart';
@@ -152,6 +153,7 @@ class _PuzzleGameScreenState extends ConsumerState<PuzzleGameScreen> {
 
     return KidsPlayFrame(
       title: copy.t('البازل', 'Puzzle'),
+      world: GameWorld.royal,
       child: LayoutBuilder(
         builder: (context, constraints) {
           final width = min(constraints.maxWidth, 640.0);
@@ -167,18 +169,13 @@ class _PuzzleGameScreenState extends ConsumerState<PuzzleGameScreen> {
                     total: puzzleRoundShapes.length,
                     color: const Color(0xFFE07A3D),
                   ),
+                  const SizedBox(height: 4),
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Text(
-                      _prompt(copy),
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Color(0xFF3D3550),
-                        fontSize: 18,
-                        fontWeight: FontWeight.w800,
-                      ),
+                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    child: ArcadePromptPill(
+                      emoji: solved ? '🎉' : '🧩',
+                      text: _prompt(copy),
+                      accent: const Color(0xFFE07A3D),
                     ),
                   ),
                   if (_coloring != null) ...[
@@ -386,13 +383,26 @@ class _Goal extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     return Semantics(
       label: label,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: dark ? const Color(0xFF272138) : Colors.white,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFFFD7B0), width: 2),
+          border: Border.all(
+            color: dark ? const Color(0xFF5A4870) : const Color(0xFFFFD7B0),
+            width: 2.2,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: dark
+                  ? const Color(0x40000000)
+                  : const Color(0x16000000),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Padding(
           padding: const EdgeInsets.all(6),
@@ -447,32 +457,47 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reduce = reduceMotion(context);
+    final dark = isDarkOf(context);
     return Pressable(
       onTap: onTap,
       child: AnimatedScale(
-        scale: selected && lifted ? 1.05 : 1,
+        scale: selected && lifted ? 1.06 : 1,
         duration: Duration(milliseconds: reduce ? 0 : 160),
         child: AnimatedContainer(
           duration: Duration(milliseconds: reduce ? 0 : 160),
           width: size,
           height: size,
-          padding: const EdgeInsets.all(4),
+          padding: const EdgeInsets.all(5),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF6EA),
+            color: dark ? const Color(0xFF28223A) : const Color(0xFFFFF6EA),
             borderRadius: BorderRadius.circular(26),
             border: Border.all(
-              color: selected ? accent : const Color(0xFFFFD0A8),
+              color: selected
+                  ? accent
+                  : (dark
+                        ? const Color(0xFF4B4068)
+                        : const Color(0xFFFFD0A8)),
               width: selected ? 4 : 2.5,
             ),
-            boxShadow: lifted
-                ? const [
-                    BoxShadow(
-                      color: Color(0x1A2A1E3C),
-                      blurRadius: 10,
-                      offset: Offset(0, 4),
-                    ),
-                  ]
-                : null,
+            boxShadow: [
+              BoxShadow(
+                color: selected
+                    ? Color.lerp(accent, Colors.black, 0.3)!
+                    : (dark
+                          ? const Color(0xFF130F1E)
+                          : const Color(0xFFE5BE96)),
+                blurRadius: 0,
+                offset: Offset(0, lifted ? 5 : 3),
+              ),
+              if (lifted || selected)
+                BoxShadow(
+                  color: selected
+                      ? accent.withValues(alpha: 0.34)
+                      : const Color(0x1E2A1E3C),
+                  blurRadius: selected ? 16 : 10,
+                  offset: const Offset(0, 8),
+                ),
+            ],
           ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(18),
@@ -499,14 +524,17 @@ class _PictureChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     return Pressable(
       onTap: onTap,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: selected ? accent : Colors.white,
+          color: selected ? accent : cardColorOf(context),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: selected ? accent : const Color(0xFFFFD0A8),
+            color: selected
+                ? accent
+                : (dark ? const Color(0xFF4B4068) : const Color(0xFFFFD0A8)),
             width: 2,
           ),
         ),
@@ -518,7 +546,7 @@ class _PictureChip extends StatelessWidget {
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              color: selected ? Colors.white : const Color(0xFF243047),
+              color: selected ? Colors.white : inkOf(context),
               fontSize: 16,
               fontWeight: FontWeight.w800,
             ),

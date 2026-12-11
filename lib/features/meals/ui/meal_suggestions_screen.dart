@@ -8,7 +8,7 @@ import '../../../core/api/api_keys.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/fancy.dart';
 import '../../../core/ui/motion.dart';
-import '../../../core/ui/voice_input.dart';
+import '../../../core/audio/voice_input.dart';
 import '../../settings/logic/app_language_provider.dart';
 import '../../settings/ui/api_settings_screen.dart';
 import '../data/meal.dart';

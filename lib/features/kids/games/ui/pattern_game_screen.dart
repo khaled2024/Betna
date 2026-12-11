@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../profiles/logic/profiles_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
@@ -11,11 +13,10 @@ import '../data/pattern_game.dart';
 import 'game_toast.dart';
 import 'kids_play_frame.dart';
 
-const _patternBlue = Color(0xFF3A9AD0);
+const _patternBlue = Color(0xFF6B5CE7);
 
-/// Finish the picture row.
-///
-/// [level] defaults to 0 so the hub can open `const PatternGameScreen()`.
+/// Magic Pattern Train sequence game with linked slot track, pulsing mystery box,
+/// 3D tactile choice blocks, wrong-tap shake, and combo streaks.
 class PatternGameScreen extends ConsumerStatefulWidget {
   const PatternGameScreen({super.key, this.level = 0, this.seed});
 
@@ -30,12 +31,21 @@ class _PatternGameScreenState extends ConsumerState<PatternGameScreen> {
   late PatternPuzzle _puzzle;
   var _salt = 0;
   var _solved = 0;
+  var _streak = 0;
   var _won = false;
+  int? _wrongIndex;
+  Timer? _wrongReset;
 
   @override
   void initState() {
     super.initState();
     _puzzle = _deal();
+  }
+
+  @override
+  void dispose() {
+    _wrongReset?.cancel();
+    super.dispose();
   }
 
   int get _level {
@@ -58,6 +68,14 @@ class _PatternGameScreenState extends ConsumerState<PatternGameScreen> {
     final copy = ref.read(appCopyProvider);
     if (!_puzzle.correct(index)) {
       HapticFeedback.lightImpact();
+      _wrongReset?.cancel();
+      setState(() {
+        _streak = 0;
+        _wrongIndex = index;
+      });
+      _wrongReset = Timer(const Duration(milliseconds: 420), () {
+        if (mounted) setState(() => _wrongIndex = null);
+      });
       showGameToast(
         context,
         emoji: _puzzle.choices[index],
@@ -66,9 +84,13 @@ class _PatternGameScreenState extends ConsumerState<PatternGameScreen> {
       return;
     }
     HapticFeedback.mediumImpact();
+    _wrongReset?.cancel();
+    final nextStreak = _streak + 1;
     if (_solved + 1 >= patternRoundsToClear) {
       setState(() {
         _solved++;
+        _streak = nextStreak;
+        _wrongIndex = null;
         _won = true;
       });
       showGameToast(context, emoji: '🎉', message: copy.memoryWinTitle);
@@ -82,15 +104,20 @@ class _PatternGameScreenState extends ConsumerState<PatternGameScreen> {
     );
     setState(() {
       _solved++;
+      _streak = nextStreak;
+      _wrongIndex = null;
       _salt++;
       _puzzle = _deal();
     });
   }
 
   void _again() {
+    _wrongReset?.cancel();
     setState(() {
       _won = false;
       _solved = 0;
+      _streak = 0;
+      _wrongIndex = null;
       _salt++;
       _puzzle = _deal();
     });
@@ -100,6 +127,7 @@ class _PatternGameScreenState extends ConsumerState<PatternGameScreen> {
   Widget build(BuildContext context) {
     final copy = ref.watch(appCopyProvider);
     final accent = ref.watch(kidAccentProvider);
+    final dark = isDarkOf(context);
     final last = _level >= patternPeriods.length - 1;
     final blank = copy.t('؟', '?');
     final buttonH = _puzzle.choices.length == 2 ? 112.0 : 96.0;
@@ -107,56 +135,70 @@ class _PatternGameScreenState extends ConsumerState<PatternGameScreen> {
     return KidsPlayFrame(
       title:
           '${copy.t('إيه اللي بعد كده', 'What next')} · ${copy.memoryLevelName(_level)}',
+      world: GameWorld.candy,
       child: Column(
         children: [
-          KidsRoundDots(
-            filled: _solved,
-            total: patternRoundsToClear,
-            color: _patternBlue,
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(
-              copy.t('كمّل الصف', 'Finish the row'),
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                color: Color(0xFF3D3550),
-                fontSize: 18,
-                fontWeight: FontWeight.w800,
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              KidsRoundDots(
+                filled: _solved,
+                total: patternRoundsToClear,
+                color: _patternBlue,
               ),
-            ),
+              if (_streak >= 2) ...[
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: ArcadeStreakBadge(streak: _streak),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: 8),
+          ArcadePromptPill(
+            emoji: '🚂',
+            text: copy.t('كمّل الصف', 'Finish the row'),
+            accent: _patternBlue,
+          ),
+          const SizedBox(height: 10),
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
+              padding: const EdgeInsets.symmetric(horizontal: 14),
               child: Center(
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 720),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      return AnimatedSwitcher(
-                        duration: Duration(
-                          milliseconds: reduceMotion(context) ? 0 : 260,
-                        ),
-                        child: _PatternRow(
-                          key: ValueKey('pattern-row-$_salt'),
-                          shown: _puzzle.shown,
-                          blank: blank,
-                          maxWidth: constraints.maxWidth,
-                          maxHeight: constraints.maxHeight,
-                        ),
-                      );
-                    },
+                  child: KidsStage(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 16,
+                    ),
+                    color: dark
+                        ? const Color(0xFF231D32)
+                        : const Color(0xFFFFFFFF),
+                    borderColor: _patternBlue.withValues(alpha: dark ? 0.55 : 0.35),
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        return AnimatedSwitcher(
+                          duration: Duration(
+                            milliseconds: reduceMotion(context) ? 0 : 260,
+                          ),
+                          child: _PatternRow(
+                            key: ValueKey('pattern-row-$_salt'),
+                            shown: _puzzle.shown,
+                            blank: blank,
+                            maxWidth: constraints.maxWidth,
+                            maxHeight: constraints.maxHeight,
+                          ),
+                        );
+                      },
+                    ),
                   ),
                 ),
               ),
             ),
           ),
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
             child: Center(
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 720),
@@ -166,13 +208,22 @@ class _PatternGameScreenState extends ConsumerState<PatternGameScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       for (var i = 0; i < _puzzle.choices.length; i++) ...[
-                        if (i > 0) const SizedBox(width: 10),
+                        if (i > 0) const SizedBox(width: 12),
                         Expanded(
-                          child: _ChoiceButton(
+                          child: ArcadeTile3D(
                             key: ValueKey('pattern-choice-$i-$_salt'),
-                            emoji: _puzzle.choices[i],
                             accent: accent,
+                            state: _wrongIndex == i
+                                ? ArcadeTileState.wrong
+                                : (_won && _puzzle.correct(i))
+                                ? ArcadeTileState.correct
+                                : ArcadeTileState.idle,
+                            radius: 26,
+                            padding: const EdgeInsets.all(8),
                             onTap: _won ? null : () => _tap(i),
+                            child: FittedBox(
+                              child: EmojiIcon(_puzzle.choices[i], size: 78),
+                            ),
                           ),
                         ),
                       ],
@@ -221,21 +272,38 @@ class _PatternRow extends StatelessWidget {
     const gap = 8.0;
     final room = maxWidth - gap * (slots - 1);
     final byWidth = room <= 0 ? 0.0 : room / slots;
-    final side = min(132.0, min(maxHeight, byWidth));
+    final side = min(124.0, min(maxHeight, byWidth));
     return SizedBox(
       width: maxWidth,
       height: side,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          for (var i = 0; i < slots; i++) ...[
-            if (i > 0) const SizedBox(width: gap),
-            Expanded(
-              child: i < shown.length
-                  ? _FaceTile(emoji: shown[i])
-                  : _BlankTile(mark: blank),
+          // Connecting train track rail behind sequence tiles
+          Positioned(
+            left: 16,
+            right: 16,
+            child: Container(
+              height: 6,
+              decoration: BoxDecoration(
+                color: _patternBlue.withValues(alpha: 0.22),
+                borderRadius: BorderRadius.circular(99),
+              ),
             ),
-          ],
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < slots; i++) ...[
+                if (i > 0) const SizedBox(width: gap),
+                Expanded(
+                  child: i < shown.length
+                      ? _FaceTile(emoji: shown[i])
+                      : _BlankTile(mark: blank),
+                ),
+              ],
+            ],
+          ),
         ],
       ),
     );
@@ -249,26 +317,32 @@ class _FaceTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
+        gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [Colors.white, Color(0xFFE4F4FF)],
+          colors: dark
+              ? const [Color(0xFF2D2642), Color(0xFF231D35)]
+              : const [Colors.white, Color(0xFFF0ECFF)],
         ),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: const Color(0xFFB7DFF3), width: 2.5),
-        boxShadow: const [
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(
+          color: _patternBlue.withValues(alpha: dark ? 0.45 : 0.32),
+          width: 2.2,
+        ),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x142A1E3C),
+            color: _patternBlue.withValues(alpha: 0.16),
             blurRadius: 8,
-            offset: Offset(0, 4),
+            offset: const Offset(0, 4),
           ),
         ],
       ),
       child: Padding(
         padding: const EdgeInsets.all(6),
-        child: FittedBox(child: EmojiIcon(emoji, size: 72)),
+        child: FittedBox(child: EmojiIcon(emoji, size: 70)),
       ),
     );
   }
@@ -281,65 +355,38 @@ class _BlankTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     return DecoratedBox(
       decoration: BoxDecoration(
-        color: const Color(0xFFF3FAFF),
-        borderRadius: BorderRadius.circular(28),
-        border: Border.all(color: const Color(0xFF7EC4E8), width: 2.5),
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark
+              ? [const Color(0xFF392B5C), const Color(0xFF2B2047)]
+              : [const Color(0xFFEDE8FF), const Color(0xFFDCD3FF)],
+        ),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: _patternBlue, width: 2.6),
+        boxShadow: [
+          BoxShadow(
+            color: _patternBlue.withValues(alpha: 0.28),
+            blurRadius: 12,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Padding(
         padding: const EdgeInsets.all(6),
         child: FittedBox(
           child: Text(
             mark,
-            style: const TextStyle(
-              color: _patternBlue,
+            style: TextStyle(
+              fontFamily: appFont,
+              color: dark ? Colors.white : _patternBlue,
               fontSize: 48,
-              fontWeight: FontWeight.w800,
+              fontWeight: FontWeight.w900,
             ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _ChoiceButton extends StatelessWidget {
-  const _ChoiceButton({
-    super.key,
-    required this.emoji,
-    required this.accent,
-    required this.onTap,
-  });
-
-  final String emoji;
-  final Color accent;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Pressable(
-      onTap: onTap,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Colors.white, Color.lerp(accent, Colors.white, 0.88)!],
-          ),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: accent.withValues(alpha: 0.4), width: 2.5),
-          boxShadow: [
-            BoxShadow(
-              color: accent.withValues(alpha: 0.16),
-              blurRadius: 12,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(8),
-          child: FittedBox(child: EmojiIcon(emoji, size: 80)),
         ),
       ),
     );

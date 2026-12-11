@@ -5,11 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/api/api_keys.dart';
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/storage/storage.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/fancy.dart';
-import '../../../core/ui/voice_input.dart';
+import '../../../core/audio/voice_input.dart';
 import '../../health/logic/health_provider.dart';
 import '../../health/ui/health_screen.dart';
 import '../../meals/logic/meals_providers.dart';

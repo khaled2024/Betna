@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:youtube_player_iframe/youtube_player_iframe.dart';
 
+import '../ui/app_popups.dart';
+
 /// Plays a YouTube video in a dark bottom sheet.
 Future<void> showYoutubeSheet(BuildContext context, {required String youtubeId, String title = ''}) {
   HapticFeedback.mediumImpact();
-  return showModalBottomSheet(
+  return showAppBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.black,

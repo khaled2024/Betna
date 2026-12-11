@@ -2,7 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:home_helper/core/storage/storage.dart';
-import 'package:home_helper/features/kids/bedtime/bedtime_gate.dart';
+import 'package:home_helper/features/kids/bedtime/logic/bedtime_gate.dart';
 import 'package:home_helper/features/profiles/logic/profiles_provider.dart';
 
 void main() {

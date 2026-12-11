@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/storage/storage.dart';
-import '../../kids/pet/pet_provider.dart';
+import '../../kids/pet/logic/pet_provider.dart';
 
 final prophetProgressProvider =
     NotifierProvider<ProphetProgressNotifier, List<String>>(

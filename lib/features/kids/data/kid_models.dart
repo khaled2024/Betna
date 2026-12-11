@@ -62,6 +62,29 @@ extension VideoCategoryInfo on VideoCategory {
   }
 }
 
+/// Where a kid video comes from.
+enum VideoSource { youtube, tiktok, local }
+
+extension VideoSourceInfo on VideoSource {
+  String get emoji => switch (this) {
+    VideoSource.youtube => '▶️',
+    VideoSource.tiktok => '🎵',
+    VideoSource.local => '📱',
+  };
+
+  String label({required bool arabic}) => switch (this) {
+    VideoSource.youtube => arabic ? 'يوتيوب' : 'YouTube',
+    VideoSource.tiktok => arabic ? 'تيك توك' : 'TikTok',
+    VideoSource.local => arabic ? 'من الجهاز' : 'On Device',
+  };
+
+  Color get color => switch (this) {
+    VideoSource.youtube => const Color(0xFFFF0033),
+    VideoSource.tiktok => const Color(0xFF111827),
+    VideoSource.local => const Color(0xFF0D9488),
+  };
+}
+
 class KidVideo {
   const KidVideo({
     required this.id,
@@ -69,15 +92,42 @@ class KidVideo {
     required this.title,
     required this.isShort,
     this.category = VideoCategory.cartoon,
+    this.source = VideoSource.youtube,
+    this.customThumbnailUrl,
+    this.localPath,
   });
 
   final String id;
+
+  /// Canonical unique media key:
+  /// - YouTube: 11-char video ID
+  /// - TikTok: `tt_<videoId>`
+  /// - Local gallery import: `local_<id>`
   final String youtubeId;
   final String title;
   final bool isShort;
   final VideoCategory category;
+  final VideoSource source;
+  final String? customThumbnailUrl;
+  final String? localPath;
 
-  String get thumbnailUrl => 'https://i.ytimg.com/vi/$youtubeId/hqdefault.jpg';
+  bool get isYoutube => source == VideoSource.youtube;
+  bool get isTiktok => source == VideoSource.tiktok;
+  bool get isLocal => source == VideoSource.local;
+
+  /// Numeric TikTok video ID when [source] is [VideoSource.tiktok].
+  String? get tiktokVideoId =>
+      isTiktok ? youtubeId.replaceFirst('tt_', '') : null;
+
+  String get thumbnailUrl {
+    if (customThumbnailUrl != null && customThumbnailUrl!.isNotEmpty) {
+      return customThumbnailUrl!;
+    }
+    if (isYoutube) {
+      return 'https://i.ytimg.com/vi/$youtubeId/hqdefault.jpg';
+    }
+    return '';
+  }
 
   KidVideo copyWith({
     String? id,
@@ -85,12 +135,18 @@ class KidVideo {
     String? title,
     bool? isShort,
     VideoCategory? category,
+    VideoSource? source,
+    String? customThumbnailUrl,
+    String? localPath,
   }) => KidVideo(
     id: id ?? this.id,
     youtubeId: youtubeId ?? this.youtubeId,
     title: title ?? this.title,
     isShort: isShort ?? this.isShort,
     category: category ?? this.category,
+    source: source ?? this.source,
+    customThumbnailUrl: customThumbnailUrl ?? this.customThumbnailUrl,
+    localPath: localPath ?? this.localPath,
   );
 
   Map<String, dynamic> toJson() => {
@@ -99,6 +155,9 @@ class KidVideo {
     'title': title,
     'isShort': isShort,
     'category': category.name,
+    'source': source.name,
+    if (customThumbnailUrl != null) 'customThumbnailUrl': customThumbnailUrl,
+    if (localPath != null) 'localPath': localPath,
   };
 
   factory KidVideo.fromJson(Map<String, dynamic> j) {
@@ -108,12 +167,19 @@ class KidVideo {
         ? (VideoCategory.values.asNameMap()[rawCat] ??
             VideoCategoryInfo.guess(title))
         : VideoCategoryInfo.guess(title);
+    final rawSrc = j['source'] as String?;
+    final src = rawSrc != null
+        ? (VideoSource.values.asNameMap()[rawSrc] ?? VideoSource.youtube)
+        : VideoSource.youtube;
     return KidVideo(
       id: j['id'] as String,
       youtubeId: j['youtubeId'] as String,
       title: title,
       isShort: j['isShort'] as bool? ?? false,
       category: cat,
+      source: src,
+      customThumbnailUrl: j['customThumbnailUrl'] as String?,
+      localPath: j['localPath'] as String?,
     );
   }
 }

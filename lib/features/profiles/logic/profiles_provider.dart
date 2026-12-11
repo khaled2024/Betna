@@ -40,7 +40,7 @@ final kidAccentProvider = Provider<Color>(
 );
 
 class ProfilesNotifier extends Notifier<Map<ProfileId, Profile>> {
-  List<Profile> _kids = [Profile.defaults[ProfileId.kid]!, Profile.secondChild];
+  List<Profile> _kids = [];
   Profile _mom = Profile.defaults[ProfileId.mom]!;
   int _active = 0;
 
@@ -48,7 +48,8 @@ class ProfilesNotifier extends Notifier<Map<ProfileId, Profile>> {
 
   List<Profile> get children => List.unmodifiable(List<Profile>.of(_kids));
 
-  Profile childAt(int slot) => _kids[_slotOrActive(slot)];
+  Profile childAt(int slot) =>
+      _kids.isEmpty ? Profile.defaults[ProfileId.kid]! : _kids[_slotOrActive(slot)];
 
   @override
   Map<ProfileId, Profile> build() {
@@ -59,7 +60,7 @@ class ProfilesNotifier extends Notifier<Map<ProfileId, Profile>> {
   Future<void> update(Profile profile, {int? childSlot}) async {
     if (profile.id == ProfileId.mom) {
       _mom = profile;
-    } else {
+    } else if (_kids.isNotEmpty) {
       _kids[_slotOrActive(childSlot)] = profile;
     }
     state = _view();
@@ -67,6 +68,7 @@ class ProfilesNotifier extends Notifier<Map<ProfileId, Profile>> {
   }
 
   Future<void> setActiveChild(int slot) async {
+    if (_kids.isEmpty) return;
     final next = _slotOrActive(slot);
     if (next == _active) return;
     _active = next;
@@ -108,12 +110,14 @@ class ProfilesNotifier extends Notifier<Map<ProfileId, Profile>> {
     return slot;
   }
 
-  /// Removes a child at [slot] as long as at least one child remains.
+  /// Removes a child at [slot].
   Future<void> removeChild(int slot) async {
-    if (_kids.length <= 1 || slot < 0 || slot >= _kids.length) return;
+    if (slot < 0 || slot >= _kids.length) return;
     final next = List<Profile>.of(_kids)..removeAt(slot);
     _kids = next;
-    if (_active >= _kids.length) {
+    if (_kids.isEmpty) {
+      _active = 0;
+    } else if (_active >= _kids.length) {
       _active = _kids.length - 1;
     } else if (_active > slot) {
       _active--;
@@ -156,13 +160,18 @@ class ProfilesNotifier extends Notifier<Map<ProfileId, Profile>> {
   }
 
   Map<ProfileId, Profile> _view() => {
-    ProfileId.kid: _kids[_active],
+    ProfileId.kid: _kids.isEmpty
+        ? Profile.defaults[ProfileId.kid]!
+        : _kids[_active.clamp(0, _kids.length - 1)],
     ProfileId.mom: _mom,
   };
 
   int _slotOrActive(int? childSlot) {
+    if (_kids.isEmpty) return 0;
     final slot = childSlot ?? _active;
-    if (slot < 0 || slot >= _kids.length) return _active.clamp(0, _kids.length - 1);
+    if (slot < 0 || slot >= _kids.length) {
+      return _active.clamp(0, _kids.length - 1);
+    }
     return slot;
   }
 
@@ -192,23 +201,18 @@ class ProfilesNotifier extends Notifier<Map<ProfileId, Profile>> {
     }
 
     final kids = <Profile>[];
-    if (loadedBySlot.isEmpty) {
-      kids.addAll([Profile.defaults[ProfileId.kid]!, Profile.secondChild]);
-    } else {
+    if (loadedBySlot.isNotEmpty) {
       final sortedSlots = loadedBySlot.keys.toList()..sort();
       for (final s in sortedSlots) {
         kids.add(loadedBySlot[s]!);
-      }
-      // Preserve default 2nd child only if a legacy 1-child store had no slot 1
-      // and no explicit removal; keep exact saved list when 2+ exist.
-      if (kids.length == 1 && !loadedBySlot.containsKey(1) && (raw?.length ?? 0) <= 2) {
-        // Respect single child if user explicitly removed others.
       }
     }
 
     _kids = kids;
     _mom = mom;
-    _active = sawActive ? active.clamp(0, _kids.length - 1) : 0;
+    _active = _kids.isEmpty
+        ? 0
+        : (sawActive ? active.clamp(0, _kids.length - 1) : 0);
   }
 
   int? _readSlot(Map<String, dynamic> map, Set<int> seen) {

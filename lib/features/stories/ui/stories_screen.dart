@@ -15,8 +15,8 @@ import '../../../core/ui/ios_page.dart';
 import '../../../core/ui/motion.dart';
 
 import '../../../core/ui/app_toast.dart';
-import '../../../core/ui/speak.dart';
-import '../../../core/ui/voice_input.dart';
+import '../../../core/audio/speak.dart';
+import '../../../core/audio/voice_input.dart';
 import '../../profiles/data/profile.dart';
 import '../../profiles/logic/profiles_provider.dart';
 import '../../settings/logic/app_language_provider.dart';
@@ -27,7 +27,7 @@ import '../logic/stories_provider.dart';
 import '../logic/story_ai.dart';
 import '../logic/story_audio_cache.dart';
 import '../logic/story_magazine_cache.dart';
-import 'islamic_stories_screen.dart';
+import 'prophets/islamic_stories_screen.dart';
 import 'parent_voice_sheet.dart';
 import 'story_magazine_screen.dart';
 
@@ -730,7 +730,7 @@ class _StoryCoverThumb extends StatelessWidget {
                     color: brandOf(context).withValues(alpha: 0.12),
                     child: Center(child: EmojiIcon(emoji, size: 24)),
                   )
-                : Image.file(file, fit: BoxFit.cover),
+                : Image.file(file, fit: BoxFit.cover, cacheWidth: 180),
           ),
         );
       },

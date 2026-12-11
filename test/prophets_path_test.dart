@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:home_helper/features/stories/data/islamic_story.dart';
-import 'package:home_helper/features/stories/ui/prophets_path_screen.dart';
+import 'package:home_helper/features/stories/ui/prophets/prophets_path_screen.dart';
 
 void main() {
   testWidgets('prophets path lists Adam first and Muhammad last', (

@@ -8,7 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../../app/theme.dart';
 import '../../../core/api/api_keys.dart';
 import '../../../core/api/image_bytes.dart';
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/app_toast.dart';
 import '../../../core/ui/fancy.dart';
@@ -476,9 +476,8 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
   }
 
   Future<void> _addMedicine({Medicine? initial}) async {
-    final m = await showModalBottomSheet<Medicine>(
+    final m = await showAppBottomSheet<Medicine>(
       context: context,
-      isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _MedicineEditor(initial: initial),
     );
@@ -503,25 +502,7 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
     );
     if (source == null || !mounted) return;
 
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => Center(
-        child: Card(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const CupertinoActivityIndicator(),
-                const SizedBox(height: 12),
-                Text(copy.readingPrescription, style: const TextStyle(fontWeight: FontWeight.w600)),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
+    showAppLoadingDialog(context, message: copy.readingPrescription);
 
     try {
       final image = await pickJpegBase64(source: source);
@@ -536,20 +517,22 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
     } catch (e) {
       if (!mounted) return;
       Navigator.pop(context);
+      final missingKey = e is ApiException && e.missingKey;
       await showIosConfirm(
         context,
         title: copy.couldNotReadPrescription,
         message: '$e',
-        confirm: e is ApiException && e.missingKey ? copy.openSettings : copy.okGotIt,
+        confirm: missingKey ? copy.openSettings : copy.okGotIt,
+        showCancel: missingKey,
+        icon: AppIcons.warning,
       );
-      if (e is ApiException && e.missingKey && mounted) openApiSettings(context);
+      if (missingKey && mounted) openApiSettings(context);
     }
   }
 
   Future<void> _reviewPrescription(List<Medicine> medicines) async {
-    final selected = await showModalBottomSheet<List<Medicine>>(
+    final selected = await showAppBottomSheet<List<Medicine>>(
       context: context,
-      isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _PrescriptionReview(medicines: medicines),
     );
@@ -640,57 +623,32 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
 
   Future<void> _addGrowth() async {
     final copy = ref.read(appCopyProvider);
-    final height = TextEditingController();
-    final weight = TextEditingController();
-    final ok = await showCupertinoDialog<bool>(
-      context: context,
-      barrierDismissible: true,
-      builder: (ctx) => CupertinoAlertDialog(
-        title: Text(copy.logGrowth),
-        content: Padding(
-          padding: const EdgeInsets.only(top: 12),
-          child: Column(
-            children: [
-              CupertinoTextField(
-                controller: height,
-                autofocus: true,
-                placeholder: copy.heightLabel,
-                textAlign: TextAlign.center,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                suffix: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text(copy.cmUnit),
-                ),
-              ),
-              const SizedBox(height: 8),
-              CupertinoTextField(
-                controller: weight,
-                placeholder: copy.weightLabel,
-                textAlign: TextAlign.center,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                suffix: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                  child: Text(copy.kgUnit),
-                ),
-              ),
-            ],
-          ),
+    final values = await showAppFieldsDialog(
+      context,
+      title: copy.logGrowth,
+      icon: AppIcons.growth,
+      confirm: copy.save,
+      cancel: copy.cancel,
+      fields: [
+        AppFieldSpec(
+          autofocus: true,
+          placeholder: copy.heightLabel,
+          textAlign: TextAlign.center,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          suffixText: copy.cmUnit,
         ),
-        actions: [
-          CupertinoDialogAction(onPressed: () => Navigator.pop(ctx, false), child: Text(copy.cancel)),
-          CupertinoDialogAction(
-            isDefaultAction: true,
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(copy.save),
-          ),
-        ],
-      ),
+        AppFieldSpec(
+          placeholder: copy.weightLabel,
+          textAlign: TextAlign.center,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          suffixText: copy.kgUnit,
+        ),
+      ],
     );
-    final h = parseNumber(height.text);
-    final w = parseNumber(weight.text);
-    height.dispose();
-    weight.dispose();
-    if (ok != true || (h == null && w == null)) return;
+    if (values == null) return;
+    final h = parseNumber(values[0]);
+    final w = parseNumber(values[1]);
+    if (h == null && w == null) return;
     HapticFeedback.lightImpact();
     await _health.addGrowth(GrowthEntry(date: dateOnly(DateTime.now()), heightCm: h, weightKg: w));
   }
@@ -742,9 +700,8 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
   }
 
   Future<void> _addAppointment() async {
-    final a = await showModalBottomSheet<Appointment>(
+    final a = await showAppBottomSheet<Appointment>(
       context: context,
-      isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => const _AppointmentEditor(),
     );

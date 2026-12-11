@@ -115,9 +115,8 @@ class MealLibraryScreen extends ConsumerWidget {
 }
 
 Future<void> showMealEditor(BuildContext context, WidgetRef ref, {Meal? meal}) {
-  return showModalBottomSheet(
+  return showAppBottomSheet<void>(
     context: context,
-    isScrollControlled: true,
     showDragHandle: true,
     builder: (_) => _MealEditor(meal: meal),
   );

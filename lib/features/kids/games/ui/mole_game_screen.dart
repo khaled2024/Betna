@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../profiles/logic/profiles_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
@@ -32,10 +33,15 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
   MoleRound _round = MoleRound.empty();
   Timer? _hide;
   Timer? _spawn;
+  Timer? _popClear;
   var _hits = 0;
+  var _streak = 0;
   var _won = false;
   var _busy = false;
   var _lastHole = -1;
+  var _isGolden = false;
+  int? _popHole;
+  bool _popWasGolden = false;
 
   int get _level {
     if (widget.level < 0) return 0;
@@ -53,6 +59,7 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
   void dispose() {
     _hide?.cancel();
     _spawn?.cancel();
+    _popClear?.cancel();
     super.dispose();
   }
 
@@ -70,14 +77,20 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
       random: _rng,
     );
     _lastHole = round.active;
+    final golden = _hits > 0 && _rng.nextInt(4) == 0;
     setState(() {
       _round = round;
+      _isGolden = golden;
       _busy = false;
     });
     _hide?.cancel();
     _hide = Timer(Duration(milliseconds: moleStayFor(_level)), () {
       if (!mounted || _won) return;
-      setState(() => _round = MoleRound.empty());
+      setState(() {
+        _round = MoleRound.empty();
+        _isGolden = false;
+        _streak = 0;
+      });
       final gap = moleGapFor(_level);
       _scheduleSpawn(Duration(milliseconds: gap + _rng.nextInt(gap)));
     });
@@ -89,21 +102,43 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
     _hide?.cancel();
     HapticFeedback.mediumImpact();
     final copy = ref.read(appCopyProvider);
+    final wasGolden = _isGolden;
     final nextHits = _hits + 1;
+
+    _popClear?.cancel();
+    _popClear = Timer(const Duration(milliseconds: 480), () {
+      if (mounted) setState(() => _popHole = null);
+    });
+
     if (nextHits >= moleHitsFor(_level)) {
       setState(() {
         _hits = nextHits;
+        _streak += 1;
         _won = true;
         _round = MoleRound.empty();
+        _isGolden = false;
+        _popHole = index;
+        _popWasGolden = wasGolden;
       });
       showGameToast(context, emoji: '🎉', message: copy.memoryWinTitle);
       ref.read(gameProgressProvider.notifier).clearMoleLevel(_level);
       return;
     }
-    showGameToast(context, emoji: '🐹', message: copy.gameCorrect);
+
+    showGameToast(
+      context,
+      emoji: wasGolden ? '👑' : '🐹',
+      message: wasGolden
+          ? copy.t('هامستر ذهبي! برافو ✨', 'Golden hamster! Awesome ✨')
+          : copy.gameCorrect,
+    );
     setState(() {
       _hits = nextHits;
+      _streak += 1;
       _round = MoleRound.empty();
+      _isGolden = false;
+      _popHole = index;
+      _popWasGolden = wasGolden;
     });
     _scheduleSpawn(Duration(milliseconds: moleGapFor(_level)));
   }
@@ -111,11 +146,15 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
   void _again() {
     _hide?.cancel();
     _spawn?.cancel();
+    _popClear?.cancel();
     setState(() {
       _hits = 0;
+      _streak = 0;
       _won = false;
       _busy = false;
       _lastHole = -1;
+      _isGolden = false;
+      _popHole = null;
       _round = MoleRound.empty();
     });
     _scheduleSpawn(const Duration(milliseconds: 500));
@@ -126,60 +165,81 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
     final copy = ref.watch(appCopyProvider);
     final accent = ref.watch(kidAccentProvider);
     final last = _level >= moleStayMs.length - 1;
-
     final need = moleHitsFor(_level);
+    final dark = isDarkOf(context);
+
     return KidsPlayFrame(
       title: '${copy.moleGameTitle} · ${copy.memoryLevelName(_level)}',
+      world: GameWorld.meadow,
       child: Column(
         children: [
-          KidsRoundDots(
-            filled: _hits,
-            total: need,
-            color: const Color(0xFF5FA86A),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              KidsRoundDots(
+                filled: _hits,
+                total: need,
+                color: const Color(0xFF39A85B),
+              ),
+              if (_streak >= 2) ...[
+                const SizedBox(width: 8),
+                ArcadeStreakBadge(streak: _streak),
+              ],
+            ],
           ),
-          Text(
-            copy.moleGameHint(_hits, need),
-            style: const TextStyle(
-              color: Color(0xFF3D3550),
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
+          const SizedBox(height: 4),
+          ArcadePromptPill(
+            emoji: _isGolden ? '👑' : '🐹',
+            text: copy.moleGameHint(_hits, need),
+            accent: _isGolden
+                ? const Color(0xFFF59E0B)
+                : const Color(0xFF2E9E47),
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           Expanded(
             child: LayoutBuilder(
               builder: (context, constraints) {
                 final size = min(
                   constraints.maxWidth - 28,
                   constraints.maxHeight - 8,
-                );
+                ).clamp(180.0, 520.0);
                 return Center(
                   child: SizedBox(
                     width: size,
                     height: size,
                     child: DecoratedBox(
                       decoration: BoxDecoration(
-                        gradient: const LinearGradient(
+                        gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
-                          colors: [
-                            Color(0xFFB3E884),
-                            Color(0xFF7CC868),
-                            Color(0xFF53A355),
-                          ],
+                          colors: dark
+                              ? const [
+                                  Color(0xFF2B603A),
+                                  Color(0xFF204D2F),
+                                  Color(0xFF173A24),
+                                ]
+                              : const [
+                                  Color(0xFFBCEE8E),
+                                  Color(0xFF7FD06B),
+                                  Color(0xFF4CA452),
+                                ],
                         ),
                         borderRadius: BorderRadius.circular(36),
                         border: Border.all(
-                          color: const Color(0xFFC98B52),
+                          color: dark
+                              ? const Color(0xFF7C5634)
+                              : const Color(0xFFC98B52),
                           width: 6,
                         ),
-                        boxShadow: const [
+                        boxShadow: [
                           BoxShadow(
-                            color: Color(0xFF8C5A2B),
+                            color: dark
+                                ? const Color(0xFF472F1A)
+                                : const Color(0xFF8C5A2B),
                             blurRadius: 0,
-                            offset: Offset(0, 7),
+                            offset: const Offset(0, 7),
                           ),
-                          BoxShadow(
+                          const BoxShadow(
                             color: Color(0x2E000000),
                             blurRadius: 22,
                             offset: Offset(0, 14),
@@ -188,8 +248,12 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
                       ),
                       child: Stack(
                         children: [
-                          const Positioned.fill(
-                            child: IgnorePointer(child: _GrassDots()),
+                          Positioned.fill(
+                            child: IgnorePointer(
+                              child: RepaintBoundary(
+                                child: _GrassDots(dark: dark),
+                              ),
+                            ),
                           ),
                           Padding(
                             padding: const EdgeInsets.all(18),
@@ -207,6 +271,9 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
                                 return _Hole(
                                   key: ValueKey('mole-$index'),
                                   up: up,
+                                  golden: up && _isGolden,
+                                  justHit: _popHole == index,
+                                  hitWasGolden: _popWasGolden,
                                   onTap: () => _tap(index),
                                 );
                               },
@@ -240,24 +307,30 @@ class _MoleGameScreenState extends ConsumerState<MoleGameScreen> {
 }
 
 class _GrassDots extends StatelessWidget {
-  const _GrassDots();
+  const _GrassDots({required this.dark});
+
+  final bool dark;
 
   @override
   Widget build(BuildContext context) {
-    return CustomPaint(painter: _GrassPainter());
+    return CustomPaint(painter: _GrassPainter(dark: dark));
   }
 }
 
 class _GrassPainter extends CustomPainter {
+  const _GrassPainter({required this.dark});
+
+  final bool dark;
+
   @override
   void paint(Canvas canvas, Size size) {
     final blade = Paint()
-      ..color = const Color(0x553B7D38)
+      ..color = dark ? const Color(0x4468C97E) : const Color(0x553B7D38)
       ..strokeWidth = 2.2
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
     final lightBlade = Paint()
-      ..color = const Color(0x44E6FFB8)
+      ..color = dark ? const Color(0x33A7F3B5) : const Color(0x44E6FFB8)
       ..strokeWidth = 1.8
       ..strokeCap = StrokeCap.round
       ..style = PaintingStyle.stroke;
@@ -270,45 +343,67 @@ class _GrassPainter extends CustomPainter {
       canvas.drawLine(Offset(x, y), Offset(x + 4, y - 8), p);
     }
 
-    // Tiny meadow wildflowers
     for (var i = 0; i < 6; i++) {
       final x = ((i * 89 + 34) % (size.width - 30)) + 15;
       final y = ((i * 67 + 28) % (size.height - 30)) + 15;
-      canvas.drawCircle(Offset(x, y), 4.2, Paint()..color = Colors.white70);
+      canvas.drawCircle(
+        Offset(x, y),
+        4.2,
+        Paint()..color = dark ? Colors.white38 : Colors.white70,
+      );
       canvas.drawCircle(
         Offset(x, y),
         2.0,
-        Paint()..color = i.isEven ? const Color(0xFFFFD54F) : const Color(0xFFFF80AB),
+        Paint()
+          ..color = i.isEven
+              ? const Color(0xFFFFD54F)
+              : const Color(0xFFFF80AB),
       );
     }
   }
 
   @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  bool shouldRepaint(covariant _GrassPainter old) => old.dark != dark;
 }
 
 class _Hole extends StatelessWidget {
-  const _Hole({super.key, required this.up, required this.onTap});
+  const _Hole({
+    super.key,
+    required this.up,
+    required this.golden,
+    required this.justHit,
+    required this.hitWasGolden,
+    required this.onTap,
+  });
 
   final bool up;
+  final bool golden;
+  final bool justHit;
+  final bool hitWasGolden;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final reduced = reduceMotion(context);
     return Pressable(
       onTap: onTap,
       child: Stack(
         alignment: Alignment.bottomCenter,
+        clipBehavior: Clip.none,
         children: [
-          // Outer grass shadow ring
-          Container(
-            decoration: const BoxDecoration(
+          // Outer grass shadow + golden glow when bonus hamster peeks
+          AnimatedContainer(
+            duration: Duration(milliseconds: reduced ? 0 : 200),
+            decoration: BoxDecoration(
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Color(0x38204B1E),
-                  blurRadius: 8,
-                  offset: Offset(0, 5),
+                  color: golden
+                      ? const Color(0xAAFFD54F)
+                      : const Color(0x38204B1E),
+                  blurRadius: golden ? 16 : 8,
+                  spreadRadius: golden ? 2 : 0,
+                  offset: Offset(0, golden ? 0 : 5),
                 ),
               ],
             ),
@@ -326,7 +421,12 @@ class _Hole extends StatelessWidget {
                   Color(0xFF422514),
                 ],
               ),
-              border: Border.all(color: const Color(0xFF3A1F0F), width: 2.5),
+              border: Border.all(
+                color: golden
+                    ? const Color(0xFFFFD54F)
+                    : const Color(0xFF3A1F0F),
+                width: golden ? 3.2 : 2.5,
+              ),
             ),
             child: const SizedBox.expand(),
           ),
@@ -338,10 +438,9 @@ class _Hole extends StatelessWidget {
                 shape: BoxShape.circle,
                 gradient: RadialGradient(
                   center: const Alignment(0, -0.25),
-                  colors: [
-                    const Color(0xFF140A05),
-                    const Color(0xFF2B160B),
-                  ],
+                  colors: golden
+                      ? const [Color(0xFF3C2806), Color(0xFF1F1203)]
+                      : const [Color(0xFF140A05), Color(0xFF2B160B)],
                 ),
               ),
               child: const SizedBox.expand(),
@@ -354,26 +453,33 @@ class _Hole extends StatelessWidget {
                 alignment: Alignment.bottomCenter,
                 child: AnimatedSlide(
                   offset: up ? const Offset(0, 0.04) : const Offset(0, 1.15),
-                  duration: Duration(
-                    milliseconds: reduceMotion(context) ? 0 : 250,
-                  ),
+                  duration: Duration(milliseconds: reduced ? 0 : 240),
                   curve: Curves.easeOutBack,
                   child: AnimatedScale(
-                    scale: up ? 1.04 : 0.4,
-                    duration: Duration(
-                      milliseconds: reduceMotion(context) ? 0 : 220,
-                    ),
+                    scale: up ? 1.05 : 0.4,
+                    duration: Duration(milliseconds: reduced ? 0 : 210),
                     curve: Curves.easeOutBack,
-                    child: const Padding(
-                      padding: EdgeInsets.only(bottom: 8),
-                      child: EmojiIcon('🐹', size: 54),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Stack(
+                        alignment: Alignment.topCenter,
+                        clipBehavior: Clip.none,
+                        children: [
+                          const EmojiIcon('🐹', size: 52),
+                          if (golden)
+                            const Positioned(
+                              top: -10,
+                              child: EmojiIcon('👑', size: 22),
+                            ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
           ),
-          // Front dirt lip so the mole genuinely emerges from behind the earth
+          // Front dirt lip so the mole emerges from behind the earth
           Positioned(
             bottom: 0,
             left: 8,
@@ -399,6 +505,58 @@ class _Hole extends StatelessWidget {
               ),
             ),
           ),
+          // Juicy +1 hit pop badge
+          if (justHit)
+            Positioned(
+              top: -10,
+              child: IgnorePointer(
+                child: TweenAnimationBuilder<double>(
+                  tween: Tween(begin: 0, end: 1),
+                  duration: Duration(milliseconds: reduced ? 0 : 420),
+                  curve: Curves.easeOutCubic,
+                  builder: (_, t, child) => Opacity(
+                    opacity: (1 - t).clamp(0.0, 1.0),
+                    child: Transform.translate(
+                      offset: Offset(0, -18 * t),
+                      child: Transform.scale(
+                        scale: 0.85 + 0.35 * (1 - t),
+                        child: child,
+                      ),
+                    ),
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 3,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: hitWasGolden
+                            ? const [Color(0xFFFFD54F), Color(0xFFF59E0B)]
+                            : const [Color(0xFF34D399), Color(0xFF10B981)],
+                      ),
+                      borderRadius: BorderRadius.circular(99),
+                      border: Border.all(color: Colors.white, width: 1.6),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x40000000),
+                          blurRadius: 6,
+                          offset: Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    child: Text(
+                      hitWasGolden ? '✨ +1' : '+1 ⭐',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 13,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
         ],
       ),
     );

@@ -18,7 +18,7 @@ Future<DateTime?> pickDate(
     color: inkOf(context),
     decoration: TextDecoration.none,
   );
-  return showCupertinoModalPopup<DateTime>(
+  return showAppSheetPopup<DateTime>(
     context: context,
     builder: (ctx) {
       final bottom = MediaQuery.paddingOf(ctx).bottom;
@@ -38,34 +38,28 @@ Future<DateTime?> pickDate(
               ),
             ),
             child: Container(
-              decoration: BoxDecoration(
-                color: cardColorOf(context),
-                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
-                boxShadow: softShadowOf(context),
-              ),
+              decoration: sheetCardDecorationOf(ctx),
               child: Padding(
                 padding: EdgeInsets.only(bottom: bottom),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     const SizedBox(height: 10),
-                    Container(
-                      width: 36,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: hairlineOf(context),
-                        borderRadius: BorderRadius.circular(3),
-                      ),
-                    ),
+                    const AppSheetDragHandle(),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
                       child: Row(
                         children: [
                           CupertinoButton(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             onPressed: () => Navigator.pop(ctx),
                             child: Text(
                               currentAppCopy().cancel,
-                              style: const TextStyle(fontFamily: appFont),
+                              style: TextStyle(
+                                fontFamily: appFont,
+                                fontWeight: FontWeight.w700,
+                                color: mutedInkOf(ctx),
+                              ),
                             ),
                           ),
                           Expanded(
@@ -76,11 +70,12 @@ Future<DateTime?> pickDate(
                                 fontFamily: appFont,
                                 fontWeight: FontWeight.w800,
                                 fontSize: 17,
-                                color: inkOf(context),
+                                color: inkOf(ctx),
                               ),
                             ),
                           ),
                           CupertinoButton(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             onPressed: () => Navigator.pop(ctx, value),
                             child: Text(
                               currentAppCopy().okGotIt,
@@ -94,6 +89,7 @@ Future<DateTime?> pickDate(
                         ],
                       ),
                     ),
+                    Divider(height: 1, thickness: 1, color: hairlineOf(ctx)),
                     SizedBox(
                       height: mode == CupertinoDatePickerMode.dateAndTime ? 240 : 216,
                       child: MediaQuery(
@@ -956,9 +952,8 @@ class _PrescriptionReviewState extends State<_PrescriptionReview> {
   late final _items = [...widget.medicines];
 
   Future<void> _edit(int index) async {
-    final edited = await showModalBottomSheet<Medicine>(
+    final edited = await showAppBottomSheet<Medicine>(
       context: context,
-      isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _MedicineEditor(initial: _items[index]),
     );

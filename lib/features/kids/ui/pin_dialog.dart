@@ -1,5 +1,4 @@
 import 'dart:math';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -8,6 +7,9 @@ import 'package:local_auth/local_auth.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/storage/storage.dart';
+import '../../../core/ui/app_icons.dart';
+import '../../../core/ui/app_popups.dart';
+import '../../../core/ui/app_toast.dart';
 import '../../../core/ui/motion.dart';
 import '../../settings/logic/app_copy.dart';
 import '../logic/kids_providers.dart';
@@ -53,8 +55,12 @@ Future<bool> requestParentPin(BuildContext context, WidgetRef ref) async {
 Future<void> changeParentPin(BuildContext context, WidgetRef ref) async {
   final copy = currentAppCopy();
   if (await _createPin(context, ref, copy.newPinTitle) && context.mounted) {
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(copy.pinChanged)));
+    showAppToast(
+      context,
+      copy.pinChanged,
+      icon: AppIcons.check,
+      tone: AppToastTone.success,
+    );
   }
 }
 
@@ -84,35 +90,14 @@ Future<String?> _askPin(
   bool allowBiometric = false,
   _PinValidator? validate,
 }) {
-  return showGeneralDialog<String>(
+  return showAppPopup<String>(
     context: context,
-    barrierDismissible: true,
-    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
-    barrierColor: Colors.black.withValues(alpha: 0.38),
-    transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (_, _, _) => _PinDialog(
+    builder: (_) => _PinDialog(
       title: title,
       icon: icon,
       allowBiometric: allowBiometric,
       validate: validate,
     ),
-    transitionBuilder: (context, anim, _, child) {
-      final curved = CurvedAnimation(
-        parent: anim,
-        curve: Curves.easeOutBack,
-        reverseCurve: Curves.easeIn,
-      );
-      return BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 8 * anim.value, sigmaY: 8 * anim.value),
-        child: FadeTransition(
-          opacity: anim,
-          child: ScaleTransition(
-            scale: Tween(begin: 0.9, end: 1.0).animate(curved),
-            child: child,
-          ),
-        ),
-      );
-    },
   );
 }
 
@@ -294,20 +279,7 @@ class _PinDialogState extends State<_PinDialog>
               child: Container(
                 constraints: BoxConstraints(maxWidth: wide ? 640 : 360),
                 padding: EdgeInsets.fromLTRB(22, wide ? 18 : 26, 22, 18),
-                decoration: BoxDecoration(
-                  color: cardColorOf(context),
-                  borderRadius: BorderRadius.circular(32),
-                  border: Border.all(
-                    color: brandOf(context).withValues(alpha: 0.12),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.18),
-                      blurRadius: 40,
-                      offset: const Offset(0, 18),
-                    ),
-                  ],
-                ),
+                decoration: popupCardDecorationOf(context, radius: 32),
                 child: wide
                     ? Row(
                         mainAxisSize: MainAxisSize.min,

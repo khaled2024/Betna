@@ -186,7 +186,13 @@ class DownloadThumb extends ConsumerWidget {
       child: Icon(AppIcons.video, color: CupertinoColors.systemGrey),
     );
     if (file != null && file.existsSync()) {
-      return Image.file(file, fit: fit, gaplessPlayback: true, errorBuilder: (_, _, _) => fallback);
+      return Image.file(
+        file,
+        fit: fit,
+        cacheWidth: 480,
+        gaplessPlayback: true,
+        errorBuilder: (_, _, _) => fallback,
+      );
     }
     return CachedImage(
       'https://i.ytimg.com/vi/$youtubeId/hqdefault.jpg',

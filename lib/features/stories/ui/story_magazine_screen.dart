@@ -11,7 +11,7 @@ import '../../../core/storage/storage.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/fancy.dart';
 import '../../../core/ui/motion.dart';
-import '../../../core/ui/speak.dart';
+import '../../../core/audio/speak.dart';
 import '../../settings/logic/app_copy.dart';
 import '../../settings/ui/api_settings_screen.dart';
 import '../data/story.dart';

@@ -9,6 +9,7 @@ import 'package:just_audio/just_audio.dart';
 import '../../../app/theme.dart';
 import '../../../core/audio/voice_recorder.dart';
 import '../../../core/ui/app_icons.dart';
+import '../../../core/ui/app_popups.dart';
 import '../../../core/ui/app_toast.dart';
 import '../../../core/ui/fancy.dart';
 import '../../settings/logic/app_language_provider.dart';
@@ -18,10 +19,8 @@ import '../logic/parent_voice_store.dart';
 /// Opens a sheet where Mom or Dad can record [story] in their own voice
 /// while reading the text right on screen, saved offline for bedtime.
 Future<void> openParentVoiceSheet(BuildContext context, BedtimeStory story) {
-  return showModalBottomSheet<void>(
+  return showAppBottomSheet<void>(
     context: context,
-    isScrollControlled: true,
-    useSafeArea: true,
     backgroundColor: Colors.transparent,
     builder: (_) => _ParentVoiceSheet(story: story),
   );
@@ -238,21 +237,11 @@ class _ParentVoiceSheetState extends ConsumerState<_ParentVoiceSheet>
 
     return Container(
       height: MediaQuery.of(context).size.height * 0.86,
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-      ),
+      decoration: sheetCardDecorationOf(context, background: bg),
       child: Column(
         children: [
           const SizedBox(height: 10),
-          Container(
-            width: 44,
-            height: 5,
-            decoration: BoxDecoration(
-              color: ink.withValues(alpha: 0.16),
-              borderRadius: BorderRadius.circular(99),
-            ),
-          ),
+          const AppSheetDragHandle(),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
             child: Row(

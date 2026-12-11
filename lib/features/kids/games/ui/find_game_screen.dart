@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../profiles/logic/profiles_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
@@ -12,7 +14,8 @@ import '../logic/games_provider.dart';
 import 'game_toast.dart';
 import 'kids_play_frame.dart';
 
-/// Find the picture shown at the top. Offline, no voice.
+/// Safari Explorer Find-the-Match game with glowing target radar,
+/// 3D tactile tiles, wrong-tap shake, and live combo streaks.
 class FindGameScreen extends ConsumerStatefulWidget {
   const FindGameScreen({super.key, required this.level, this.seed});
 
@@ -27,12 +30,21 @@ class _FindGameScreenState extends ConsumerState<FindGameScreen> {
   late FindPuzzle _puzzle;
   var _salt = 0;
   var _solved = 0;
+  var _streak = 0;
   var _won = false;
+  int? _wrongIndex;
+  Timer? _wrongReset;
 
   @override
   void initState() {
     super.initState();
     _puzzle = _deal();
+  }
+
+  @override
+  void dispose() {
+    _wrongReset?.cancel();
+    super.dispose();
   }
 
   int get _level {
@@ -56,13 +68,25 @@ class _FindGameScreenState extends ConsumerState<FindGameScreen> {
     final face = _puzzle.options[index];
     if (!_puzzle.correctIndex(index)) {
       HapticFeedback.lightImpact();
+      _wrongReset?.cancel();
+      setState(() {
+        _streak = 0;
+        _wrongIndex = index;
+      });
+      _wrongReset = Timer(const Duration(milliseconds: 420), () {
+        if (mounted) setState(() => _wrongIndex = null);
+      });
       showGameToast(context, emoji: face.emoji, message: copy.gameTryAgain);
       return;
     }
     HapticFeedback.mediumImpact();
+    _wrongReset?.cancel();
+    final nextStreak = _streak + 1;
     if (_solved + 1 >= findRoundsToClear) {
       setState(() {
         _solved++;
+        _streak = nextStreak;
+        _wrongIndex = null;
         _won = true;
       });
       showGameToast(context, emoji: '🎉', message: copy.memoryWinTitle);
@@ -72,15 +96,20 @@ class _FindGameScreenState extends ConsumerState<FindGameScreen> {
     showGameToast(context, emoji: face.emoji, message: copy.gameCorrect);
     setState(() {
       _solved++;
+      _streak = nextStreak;
+      _wrongIndex = null;
       _salt++;
       _puzzle = _deal();
     });
   }
 
   void _again() {
+    _wrongReset?.cancel();
     setState(() {
       _won = false;
       _solved = 0;
+      _streak = 0;
+      _wrongIndex = null;
       _salt++;
       _puzzle = _deal();
     });
@@ -90,34 +119,100 @@ class _FindGameScreenState extends ConsumerState<FindGameScreen> {
   Widget build(BuildContext context) {
     final copy = ref.watch(appCopyProvider);
     final accent = ref.watch(kidAccentProvider);
+    final dark = isDarkOf(context);
     final last = _level >= findChoiceCounts.length - 1;
+    const safariGold = Color(0xFFE68A2E);
 
     return KidsPlayFrame(
       title: copy.findGameTitle,
+      world: GameWorld.safari,
       child: Column(
         children: [
-          KidsRoundDots(
-            filled: _solved,
-            total: findRoundsToClear,
-            color: const Color(0xFF3E8ED0),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              KidsRoundDots(
+                filled: _solved,
+                total: findRoundsToClear,
+                color: safariGold,
+              ),
+              if (_streak >= 2) ...[
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: ArcadeStreakBadge(streak: _streak),
+                ),
+              ],
+            ],
           ),
-          Text(
-            copy.findGamePrompt,
-            style: const TextStyle(
-              color: Color(0xFF3D3550),
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-            ),
+          ArcadePromptPill(
+            emoji: '🧭',
+            text: copy.findGamePrompt,
+            accent: safariGold,
           ),
           const SizedBox(height: 10),
+          // Explorer Target Medallion Pedestal
           AnimatedSwitcher(
             duration: Duration(milliseconds: reduceMotion(context) ? 0 : 260),
-            child: KidsStage(
+            transitionBuilder: (child, anim) => ScaleTransition(
+              scale: CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
+              child: FadeTransition(opacity: anim, child: child),
+            ),
+            child: Stack(
               key: ValueKey('find-target-$_salt'),
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 14),
-              color: const Color(0xFFE8F5FF),
-              borderColor: const Color(0xFFA8D4F2),
-              child: EmojiIcon(_puzzle.target.emoji, size: 72),
+              clipBehavior: Clip.none,
+              children: [
+                KidsStage(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 30,
+                    vertical: 14,
+                  ),
+                  color: dark ? const Color(0xFF2A211B) : const Color(0xFFFFFBF2),
+                  borderColor: safariGold.withValues(alpha: dark ? 0.65 : 0.48),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 78,
+                        height: 78,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          gradient: RadialGradient(
+                            colors: [
+                              safariGold.withValues(alpha: 0.24),
+                              safariGold.withValues(alpha: 0.04),
+                            ],
+                          ),
+                        ),
+                        alignment: Alignment.center,
+                        child: EmojiIcon(_puzzle.target.emoji, size: 62),
+                      ),
+                    ],
+                  ),
+                ),
+                PositionedDirectional(
+                  top: -8,
+                  end: -8,
+                  child: Container(
+                    width: 30,
+                    height: 30,
+                    decoration: BoxDecoration(
+                      color: safariGold,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 2),
+                      boxShadow: [
+                        BoxShadow(
+                          color: safariGold.withValues(alpha: 0.4),
+                          blurRadius: 8,
+                          offset: const Offset(0, 3),
+                        ),
+                      ],
+                    ),
+                    alignment: Alignment.center,
+                    child: const Text('🔎', style: TextStyle(fontSize: 14)),
+                  ),
+                ),
+              ],
             ),
           ),
           const SizedBox(height: 12),
@@ -129,39 +224,29 @@ class _FindGameScreenState extends ConsumerState<FindGameScreen> {
                   _puzzle.options.length,
                 );
                 return GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 8),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 12),
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                     crossAxisCount: columns,
-                    mainAxisSpacing: 12,
-                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 14,
+                    crossAxisSpacing: 14,
                   ),
                   itemCount: _puzzle.options.length,
                   itemBuilder: (context, index) {
                     final face = _puzzle.options[index];
-                    return Pressable(
+                    final state = _wrongIndex == index
+                        ? ArcadeTileState.wrong
+                        : ArcadeTileState.idle;
+                    return ArcadeTile3D(
                       key: ValueKey('find-${face.emoji}-$_salt'),
+                      accent: safariGold,
+                      state: state,
+                      radius: 26,
                       onTap: _won ? null : () => _tap(index),
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [Colors.white, Color(0xFFF3FAFF)],
-                          ),
-                          borderRadius: BorderRadius.circular(28),
-                          border: Border.all(
-                            color: const Color(0xFFD5E8F6),
-                            width: 2.5,
-                          ),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x182A1E3C),
-                              blurRadius: 12,
-                              offset: Offset(0, 6),
-                            ),
-                          ],
+                      child: Center(
+                        child: EmojiIcon(
+                          face.emoji,
+                          size: columns <= 2 ? 62 : 52,
                         ),
-                        child: Center(child: EmojiIcon(face.emoji, size: 56)),
                       ),
                     );
                   },

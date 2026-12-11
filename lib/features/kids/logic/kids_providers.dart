@@ -3,7 +3,8 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/dates.dart';
+import '../../../core/media/local_video_import.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/storage/storage.dart';
 import '../../profiles/logic/profiles_provider.dart';
 import '../data/kid_models.dart';
@@ -87,14 +88,52 @@ class KidVideosNotifier extends Notifier<List<KidVideo>> {
     return added.length;
   }
 
-  Future<void> remove(String id) {
+  Future<void> remove(String id) async {
+    final removed = state.where((v) => v.id == id).firstOrNull;
     state = state.where((v) => v.id != id).toList();
-    return _save();
+    await _save();
+    if (removed != null && removed.isLocal) {
+      await _cleanupLocalIfUnused(removed.localPath);
+    }
   }
 
-  Future<void> clearAll() {
+  Future<void> removeMany(Set<String> ids) async {
+    if (ids.isEmpty) return;
+    final removedLocals = [
+      for (final v in state)
+        if (ids.contains(v.id) && v.isLocal && v.localPath != null) v.localPath!,
+    ];
+    state = state.where((v) => !ids.contains(v.id)).toList();
+    await _save();
+    for (final path in removedLocals) {
+      await _cleanupLocalIfUnused(path);
+    }
+  }
+
+  Future<void> clearAll() async {
+    final locals = [
+      for (final v in state)
+        if (v.isLocal && v.localPath != null) v.localPath!,
+    ];
     state = const [];
-    return _save();
+    await _save();
+    for (final path in locals) {
+      await _cleanupLocalIfUnused(path);
+    }
+  }
+
+  Future<void> _cleanupLocalIfUnused(String? path) async {
+    if (path == null || path.isEmpty) return;
+    final count = ref.read(kidProfilesProvider).length;
+    for (var i = 0; i < count; i++) {
+      final key = storageKeyForChild(StorageKeys.kidVideos, i);
+      final raw = Storage.read(key) as List? ?? const [];
+      for (final item in raw) {
+        final m = Map<String, dynamic>.from(item as Map);
+        if (m['localPath'] == path) return;
+      }
+    }
+    await deleteLocalVideoFile(path);
   }
 
   Future<void> reorder(int oldIndex, int newIndex) {

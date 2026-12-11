@@ -4,7 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/app_toast.dart';
 import '../../../core/ui/fancy.dart';
@@ -92,8 +92,12 @@ class _WeekPlanScreenState extends ConsumerState<WeekPlanScreen> {
                 onTapDay: (d) {
                   HapticFeedback.selectionClick();
                   if (!ref.read(mealDaysProvider.notifier).toggle(d)) {
-                    ScaffoldMessenger.of(context)
-                        .showSnackBar(SnackBar(content: Text(copy.removeDayFirstSnack(maxMealDays))));
+                    showAppToast(
+                      context,
+                      copy.removeDayFirstSnack(maxMealDays),
+                      icon: AppIcons.warning,
+                      tone: AppToastTone.warning,
+                    );
                   }
                 },
               ),

@@ -1,17 +1,17 @@
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../app/theme.dart';
 import '../../../core/api/api_keys.dart';
-import '../../../core/dates.dart';
+import '../../../core/utils/dates.dart';
 import '../../../core/ui/app_icons.dart';
+import '../../../core/ui/app_toast.dart';
 import '../../../core/ui/fancy.dart';
 import '../../../core/ui/ios_dialogs.dart';
 import '../../../core/ui/ios_page.dart';
 import '../../../core/ui/motion.dart';
-import '../../../core/ui/voice_input.dart';
+import '../../../core/audio/voice_input.dart';
 import '../../settings/logic/app_language_provider.dart';
 import '../../settings/ui/api_settings_screen.dart';
 import '../data/meal.dart';
@@ -108,8 +108,12 @@ class _PantryScreenState extends ConsumerState<PantryScreen> {
       await ref.read(shoppingProvider.notifier).addExtra(week, item);
     }
     if (!mounted) return;
-    ScaffoldMessenger.of(context)
-        .showSnackBar(SnackBar(content: Text(ref.read(appCopyProvider).addedCountToShopping(missing.length))));
+    showAppToast(
+      context,
+      ref.read(appCopyProvider).addedCountToShopping(missing.length),
+      icon: AppIcons.cart,
+      tone: AppToastTone.success,
+    );
   }
 
   Future<void> _saveIdea(MealSuggestion s) async {

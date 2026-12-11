@@ -352,20 +352,66 @@ ThemeData buildTheme({Color accent = feminineAccent, Brightness brightness = Bri
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
     ),
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: palette.page,
+      backgroundColor: palette.card,
       surfaceTintColor: Colors.transparent,
-      modalBackgroundColor: palette.page,
+      modalBackgroundColor: palette.card,
+      modalBarrierColor: Colors.black.withValues(
+        alpha: brightness == Brightness.dark ? 0.54 : 0.36,
+      ),
+      dragHandleColor: palette.muted.withValues(alpha: 0.28),
+      dragHandleSize: const Size(40, 4.5),
+      clipBehavior: Clip.antiAlias,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: palette.card,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+      barrierColor: Colors.black.withValues(
+        alpha: brightness == Brightness.dark ? 0.54 : 0.36,
+      ),
+      titleTextStyle: TextStyle(
+        fontFamily: appFont,
+        fontSize: 19,
+        fontWeight: FontWeight.w800,
+        color: palette.ink,
+      ),
+      contentTextStyle: TextStyle(
+        fontFamily: appFont,
+        fontSize: 14.5,
+        fontWeight: FontWeight.w500,
+        color: palette.muted,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(28),
+        side: BorderSide(
+          color: brightness == Brightness.dark
+              ? palette.hairline
+              : brand.withValues(alpha: 0.14),
+          width: 1.2,
+        ),
+      ),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: brightness == Brightness.dark ? const Color(0xFF2A2430) : const Color(0xFF2A2430),
-      contentTextStyle: const TextStyle(fontFamily: appFont, color: Colors.white),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      elevation: 0,
+      backgroundColor: palette.card,
+      contentTextStyle: TextStyle(
+        fontFamily: appFont,
+        fontSize: 14.5,
+        fontWeight: FontWeight.w700,
+        color: palette.ink,
+      ),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(26),
+        side: BorderSide(
+          color: brand.withValues(
+            alpha: brightness == Brightness.dark ? 0.34 : 0.22,
+          ),
+          width: 1.25,
+        ),
+      ),
     ),
     listTileTheme: ListTileThemeData(
       iconColor: palette.muted,

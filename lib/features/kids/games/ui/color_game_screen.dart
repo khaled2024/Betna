@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../app/theme.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../profiles/logic/profiles_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
@@ -12,7 +14,8 @@ import '../logic/games_provider.dart';
 import 'game_toast.dart';
 import 'kids_play_frame.dart';
 
-/// Match the big color. Offline, no voice.
+/// Artist Paint-Splash Color Match studio with glossy liquid paint orbs,
+/// wrong-tap shake, live combo streaks, and Light/Dark support.
 class ColorGameScreen extends ConsumerStatefulWidget {
   const ColorGameScreen({super.key, required this.level, this.seed});
 
@@ -27,12 +30,21 @@ class _ColorGameScreenState extends ConsumerState<ColorGameScreen> {
   late ColorPuzzle _puzzle;
   var _salt = 0;
   var _solved = 0;
+  var _streak = 0;
   var _won = false;
+  int? _wrongIndex;
+  Timer? _wrongReset;
 
   @override
   void initState() {
     super.initState();
     _puzzle = _deal();
+  }
+
+  @override
+  void dispose() {
+    _wrongReset?.cancel();
+    super.dispose();
   }
 
   int get _level {
@@ -55,13 +67,25 @@ class _ColorGameScreenState extends ConsumerState<ColorGameScreen> {
     final copy = ref.read(appCopyProvider);
     if (!_puzzle.correct(index)) {
       HapticFeedback.lightImpact();
+      _wrongReset?.cancel();
+      setState(() {
+        _streak = 0;
+        _wrongIndex = index;
+      });
+      _wrongReset = Timer(const Duration(milliseconds: 420), () {
+        if (mounted) setState(() => _wrongIndex = null);
+      });
       showGameToast(context, emoji: '🎨', message: copy.gameTryAgain);
       return;
     }
     HapticFeedback.mediumImpact();
+    _wrongReset?.cancel();
+    final nextStreak = _streak + 1;
     if (_solved + 1 >= colorRoundsToClear) {
       setState(() {
         _solved++;
+        _streak = nextStreak;
+        _wrongIndex = null;
         _won = true;
       });
       showGameToast(context, emoji: '🎉', message: copy.memoryWinTitle);
@@ -71,15 +95,20 @@ class _ColorGameScreenState extends ConsumerState<ColorGameScreen> {
     showGameToast(context, emoji: '🎨', message: copy.gameCorrect);
     setState(() {
       _solved++;
+      _streak = nextStreak;
+      _wrongIndex = null;
       _salt++;
       _puzzle = _deal();
     });
   }
 
   void _again() {
+    _wrongReset?.cancel();
     setState(() {
       _won = false;
       _solved = 0;
+      _streak = 0;
+      _wrongIndex = null;
       _salt++;
       _puzzle = _deal();
     });
@@ -89,85 +118,107 @@ class _ColorGameScreenState extends ConsumerState<ColorGameScreen> {
   Widget build(BuildContext context) {
     final copy = ref.watch(appCopyProvider);
     final accent = ref.watch(kidAccentProvider);
+    final dark = isDarkOf(context);
     final last = _level >= colorChoiceCounts.length - 1;
     final label = _puzzle.target.label(copy.isArabic);
+    final targetColor = Color(_puzzle.target.argb);
 
     return KidsPlayFrame(
       title: '${copy.colorGameTitle} · ${copy.memoryLevelName(_level)}',
+      world: GameWorld.candy,
       child: Column(
         children: [
-          KidsRoundDots(
-            filled: _solved,
-            total: colorRoundsToClear,
-            color: const Color(0xFF7A6AD8),
-          ),
-          Text(
-            copy.colorGamePrompt,
-            style: const TextStyle(
-              color: Color(0xFF3D3550),
-              fontSize: 18,
-              fontWeight: FontWeight.w800,
-            ),
-          ),
-          const SizedBox(height: 10),
-          KidsStage(
-            key: ValueKey('color-target-$_salt'),
-            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-            color: const Color(0xFFF7F4FF),
-            borderColor: const Color(0xFFD9D0F5),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _Swatch(argb: _puzzle.target.argb, size: 92),
-                const SizedBox(height: 8),
-                Text(
-                  label,
-                  style: const TextStyle(
-                    color: Color(0xFF3D3550),
-                    fontSize: 22,
-                    fontWeight: FontWeight.w800,
-                  ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              KidsRoundDots(
+                filled: _solved,
+                total: colorRoundsToClear,
+                color: targetColor,
+              ),
+              if (_streak >= 2) ...[
+                const SizedBox(width: 8),
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: ArcadeStreakBadge(streak: _streak),
                 ),
               ],
+            ],
+          ),
+          ArcadePromptPill(
+            emoji: '🎨',
+            text: copy.colorGamePrompt,
+            accent: targetColor,
+          ),
+          const SizedBox(height: 12),
+          // Glossy Artist Paint Target Pedestal
+          AnimatedSwitcher(
+            duration: Duration(milliseconds: reduceMotion(context) ? 0 : 280),
+            transitionBuilder: (child, anim) => ScaleTransition(
+              scale: CurvedAnimation(parent: anim, curve: Curves.easeOutBack),
+              child: FadeTransition(opacity: anim, child: child),
+            ),
+            child: KidsStage(
+              key: ValueKey('color-target-$_salt'),
+              padding: const EdgeInsets.symmetric(horizontal: 34, vertical: 18),
+              color: dark ? const Color(0xFF231D30) : Colors.white,
+              borderColor: targetColor.withValues(alpha: dark ? 0.65 : 0.45),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _GlossyPaintOrb(color: targetColor, size: 96),
+                  const SizedBox(height: 12),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: targetColor.withValues(alpha: dark ? 0.24 : 0.14),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      label,
+                      style: TextStyle(
+                        fontFamily: appFont,
+                        color: inkOf(context),
+                        fontSize: 21,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const Spacer(),
+          // 3D Paint Pot Choice Row
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 18),
             child: Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 560),
+                constraints: const BoxConstraints(maxWidth: 580),
                 child: Row(
                   children: [
                     for (var i = 0; i < _puzzle.choices.length; i++) ...[
-                      if (i > 0) const SizedBox(width: 10),
+                      if (i > 0) const SizedBox(width: 12),
                       Expanded(
-                        child: Pressable(
-                          key: ValueKey('color-$i-$_salt'),
-                          onTap: _won ? null : () => _tap(i),
-                          child: AspectRatio(
-                            aspectRatio: 1,
-                            child: DecoratedBox(
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(28),
-                                border: Border.all(
-                                  color: const Color(0xFFE4DEF6),
-                                  width: 2.5,
-                                ),
-                                boxShadow: const [
-                                  BoxShadow(
-                                    color: Color(0x182A1E3C),
-                                    blurRadius: 12,
-                                    offset: Offset(0, 6),
-                                  ),
-                                ],
-                              ),
-                              child: Center(
-                                child: _Swatch(
-                                  argb: _puzzle.choices[i].argb,
-                                  size: 64,
-                                ),
+                        child: AspectRatio(
+                          aspectRatio: 1,
+                          child: ArcadeTile3D(
+                            key: ValueKey('color-$i-$_salt'),
+                            accent: Color(_puzzle.choices[i].argb),
+                            state: _wrongIndex == i
+                                ? ArcadeTileState.wrong
+                                : (_won && _puzzle.correct(i))
+                                ? ArcadeTileState.correct
+                                : ArcadeTileState.idle,
+                            radius: 28,
+                            onTap: _won ? null : () => _tap(i),
+                            child: Center(
+                              child: _GlossyPaintOrb(
+                                color: Color(_puzzle.choices[i].argb),
+                                size: 62,
                               ),
                             ),
                           ),
@@ -198,28 +249,47 @@ class _ColorGameScreenState extends ConsumerState<ColorGameScreen> {
   }
 }
 
-class _Swatch extends StatelessWidget {
-  const _Swatch({required this.argb, required this.size});
+/// 3D liquid paint drop orb with radial sheen and crisp specular catchlight.
+class _GlossyPaintOrb extends StatelessWidget {
+  const _GlossyPaintOrb({required this.color, required this.size});
 
-  final int argb;
+  final Color color;
   final double size;
 
   @override
   Widget build(BuildContext context) {
+    final light = Color.lerp(color, Colors.white, 0.35)!;
+    final deep = Color.lerp(color, Colors.black, 0.24)!;
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: Color(argb),
-        border: Border.all(color: Colors.white, width: 4),
-        boxShadow: const [
+        gradient: RadialGradient(
+          center: const Alignment(-0.3, -0.3),
+          radius: 0.9,
+          colors: [light, color, deep],
+          stops: const [0.0, 0.55, 1.0],
+        ),
+        border: Border.all(color: Colors.white, width: 3.5),
+        boxShadow: [
           BoxShadow(
-            color: Color(0x33000000),
-            blurRadius: 8,
-            offset: Offset(0, 3),
+            color: color.withValues(alpha: 0.42),
+            blurRadius: 16,
+            offset: const Offset(0, 6),
           ),
         ],
+      ),
+      child: Align(
+        alignment: const Alignment(-0.42, -0.42),
+        child: Container(
+          width: size * 0.26,
+          height: size * 0.16,
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.65),
+            borderRadius: BorderRadius.circular(99),
+          ),
+        ),
       ),
     );
   }

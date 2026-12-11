@@ -1,7 +1,8 @@
-import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../app/theme.dart';
 import '../../../core/ui/app_icons.dart';
 import '../../../core/ui/app_toast.dart';
 import '../../../core/ui/fancy.dart';
@@ -10,6 +11,7 @@ import '../../../core/ui/motion.dart';
 import '../logic/app_language_provider.dart';
 import '../logic/app_persona_provider.dart';
 import '../logic/app_theme_mode_provider.dart';
+import '../logic/splash_sound_provider.dart';
 import 'language_picker.dart';
 import 'persona_picker.dart';
 import 'theme_picker.dart';
@@ -22,6 +24,7 @@ class AppSettingsScreen extends ConsumerWidget {
     final persona = ref.watch(appPersonaProvider);
     final language = ref.watch(appLanguageProvider);
     final themeMode = ref.watch(appThemeModeProvider);
+    final splashSound = ref.watch(splashSoundEnabledProvider);
     final copy = ref.watch(appCopyProvider);
 
     return IosPage(
@@ -99,8 +102,116 @@ class AppSettingsScreen extends ConsumerWidget {
             ),
           ),
         ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: EntranceAnimation(
+              index: 3,
+              child: _SplashSoundCard(
+                enabled: splashSound,
+                isArabic: language.isArabic,
+                onChanged: (val) async {
+                  HapticFeedback.selectionClick();
+                  await ref
+                      .read(splashSoundEnabledProvider.notifier)
+                      .setEnabled(val);
+                  if (context.mounted) {
+                    showAppToast(
+                      context,
+                      val
+                          ? copy.t(
+                              'تم تشغيل نغمة شاشة البداية 🎵',
+                              'Splash sound enabled 🎵',
+                            )
+                          : copy.t(
+                              'تم إيقاف نغمة شاشة البداية 🔇',
+                              'Splash sound muted 🔇',
+                            ),
+                      icon: val
+                          ? Icons.music_note_rounded
+                          : Icons.volume_off_rounded,
+                    );
+                  }
+                },
+              ),
+            ),
+          ),
+        ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
+    );
+  }
+}
+
+class _SplashSoundCard extends StatelessWidget {
+  const _SplashSoundCard({
+    required this.enabled,
+    required this.isArabic,
+    required this.onChanged,
+  });
+
+  final bool enabled;
+  final bool isArabic;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = brandOf(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: cardDecorationOf(context),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: brand.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(
+              enabled ? Icons.music_note_rounded : Icons.volume_off_rounded,
+              color: brand,
+              size: 22,
+            ),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  isArabic ? 'صوت شاشة البداية' : 'Splash screen sound',
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: inkOf(context),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  isArabic
+                      ? 'نغمة البيت الدافي صباحاً والبيانو مساءً'
+                      : 'Morning home chime & evening piano',
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: mutedInkOf(context),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch.adaptive(
+            key: const Key('splash-sound-switch'),
+            value: enabled,
+            activeTrackColor: brand,
+            onChanged: onChanged,
+          ),
+        ],
+      ),
     );
   }
 }
