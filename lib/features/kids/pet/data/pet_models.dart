@@ -67,6 +67,56 @@ extension PetSpeciesInfo on PetSpecies {
   };
 }
 
+/// Slots available in the Virtual Pet Star Shop.
+enum PetShopSlot { hat, toy, decor, treatPack }
+
+class PetShopItem {
+  const PetShopItem({
+    required this.id,
+    required this.emoji,
+    required this.titleAr,
+    required this.titleEn,
+    required this.cost,
+    required this.slot,
+  });
+
+  final String id;
+  final String emoji;
+  final String titleAr;
+  final String titleEn;
+  final int cost;
+  final PetShopSlot slot;
+
+  String title(bool arabic) => arabic ? titleAr : titleEn;
+}
+
+const petShopCatalog = <PetShopItem>[
+  // Hats & accessories
+  PetShopItem(id: 'hat_crown', emoji: '👑', titleAr: 'تاج ذهبي', titleEn: 'Gold Crown', cost: 3, slot: PetShopSlot.hat),
+  PetShopItem(id: 'hat_bow', emoji: '🎀', titleAr: 'فيونكة حلوة', titleEn: 'Pink Bow', cost: 2, slot: PetShopSlot.hat),
+  PetShopItem(id: 'hat_magic', emoji: '🎩', titleAr: 'قبعة الساحر', titleEn: 'Magic Hat', cost: 2, slot: PetShopSlot.hat),
+  PetShopItem(id: 'hat_cap', emoji: '🧢', titleAr: 'كاب رياضي', titleEn: 'Sport Cap', cost: 2, slot: PetShopSlot.hat),
+  // Toys
+  PetShopItem(id: 'toy_ball', emoji: '⚽', titleAr: 'كرة قدم', titleEn: 'Soccer Ball', cost: 2, slot: PetShopSlot.toy),
+  PetShopItem(id: 'toy_bear', emoji: '🧸', titleAr: 'دبدوب صغير', titleEn: 'Mini Teddy', cost: 3, slot: PetShopSlot.toy),
+  PetShopItem(id: 'toy_balloon', emoji: '🎈', titleAr: 'بالونة طايرة', titleEn: 'Balloon', cost: 1, slot: PetShopSlot.toy),
+  PetShopItem(id: 'toy_guitar', emoji: '🎸', titleAr: 'جيتار موسيقى', titleEn: 'Guitar', cost: 4, slot: PetShopSlot.toy),
+  // Room decor
+  PetShopItem(id: 'decor_rainbow', emoji: '🌈', titleAr: 'قوس قزح', titleEn: 'Rainbow', cost: 3, slot: PetShopSlot.decor),
+  PetShopItem(id: 'decor_plant', emoji: '🪴', titleAr: 'نبتة زينة', titleEn: 'Cozy Plant', cost: 2, slot: PetShopSlot.decor),
+  PetShopItem(id: 'decor_stars', emoji: '✨', titleAr: 'نجوم مضيئة', titleEn: 'Fairy Stars', cost: 3, slot: PetShopSlot.decor),
+  // Consumable treat pack
+  PetShopItem(id: 'pack_treats', emoji: '🍰', titleAr: '٣ وجبات لذيذة', titleEn: '3 Yummy Treats', cost: 1, slot: PetShopSlot.treatPack),
+];
+
+PetShopItem? petShopItemById(String? id) {
+  if (id == null) return null;
+  for (final item in petShopCatalog) {
+    if (item.id == id) return item;
+  }
+  return null;
+}
+
 /// Persistent state of a child's virtual pet.
 class PetState {
   const PetState({
@@ -78,6 +128,11 @@ class PetState {
     this.feedsToday = 0,
     this.lastFedDate = '',
     this.lastRewardReason = '',
+    this.spentStars = 0,
+    this.ownedItems = const [],
+    this.equippedHat,
+    this.equippedToy,
+    this.equippedDecor,
   });
 
   final PetSpecies species;
@@ -88,6 +143,11 @@ class PetState {
   final int feedsToday;
   final String lastFedDate;
   final String lastRewardReason;
+  final int spentStars;
+  final List<String> ownedItems;
+  final String? equippedHat;
+  final String? equippedToy;
+  final String? equippedDecor;
 
   /// Growth stage 1..5 based on total XP.
   int get stage {
@@ -145,6 +205,11 @@ class PetState {
     int? feedsToday,
     String? lastFedDate,
     String? lastRewardReason,
+    int? spentStars,
+    List<String>? ownedItems,
+    String? Function()? equippedHat,
+    String? Function()? equippedToy,
+    String? Function()? equippedDecor,
   }) => PetState(
     species: species ?? this.species,
     name: name ?? this.name,
@@ -154,6 +219,11 @@ class PetState {
     feedsToday: feedsToday ?? this.feedsToday,
     lastFedDate: lastFedDate ?? this.lastFedDate,
     lastRewardReason: lastRewardReason ?? this.lastRewardReason,
+    spentStars: spentStars ?? this.spentStars,
+    ownedItems: ownedItems ?? this.ownedItems,
+    equippedHat: equippedHat != null ? equippedHat() : this.equippedHat,
+    equippedToy: equippedToy != null ? equippedToy() : this.equippedToy,
+    equippedDecor: equippedDecor != null ? equippedDecor() : this.equippedDecor,
   );
 
   Map<String, dynamic> toJson() => {
@@ -165,6 +235,11 @@ class PetState {
     'feedsToday': feedsToday,
     'lastFedDate': lastFedDate,
     'lastRewardReason': lastRewardReason,
+    'spentStars': spentStars,
+    'ownedItems': ownedItems,
+    'equippedHat': equippedHat,
+    'equippedToy': equippedToy,
+    'equippedDecor': equippedDecor,
   };
 
   factory PetState.fromJson(Map<String, dynamic> j) {
@@ -180,6 +255,11 @@ class PetState {
       feedsToday: (j['feedsToday'] as num?)?.toInt() ?? 0,
       lastFedDate: j['lastFedDate'] as String? ?? '',
       lastRewardReason: j['lastRewardReason'] as String? ?? '',
+      spentStars: (j['spentStars'] as num?)?.toInt() ?? 0,
+      ownedItems: List<String>.from(j['ownedItems'] as List? ?? const []),
+      equippedHat: j['equippedHat'] as String?,
+      equippedToy: j['equippedToy'] as String?,
+      equippedDecor: j['equippedDecor'] as String?,
     );
   }
 }

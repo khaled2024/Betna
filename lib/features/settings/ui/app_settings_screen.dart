@@ -11,6 +11,7 @@ import '../../../core/ui/motion.dart';
 import '../logic/app_language_provider.dart';
 import '../logic/app_persona_provider.dart';
 import '../logic/app_theme_mode_provider.dart';
+import '../logic/game_sfx_provider.dart';
 import '../logic/splash_sound_provider.dart';
 import 'language_picker.dart';
 import 'persona_picker.dart';
@@ -25,6 +26,7 @@ class AppSettingsScreen extends ConsumerWidget {
     final language = ref.watch(appLanguageProvider);
     final themeMode = ref.watch(appThemeModeProvider);
     final splashSound = ref.watch(splashSoundEnabledProvider);
+    final gameSfx = ref.watch(gameSfxEnabledProvider);
     final copy = ref.watch(appCopyProvider);
 
     return IosPage(
@@ -137,8 +139,125 @@ class AppSettingsScreen extends ConsumerWidget {
             ),
           ),
         ),
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+          sliver: SliverToBoxAdapter(
+            child: EntranceAnimation(
+              index: 4,
+              child: _SettingsSwitchCard(
+                switchKey: const Key('game-sfx-switch'),
+                enabled: gameSfx,
+                icon: gameSfx
+                    ? Icons.volume_up_rounded
+                    : Icons.volume_off_rounded,
+                title: language.isArabic
+                    ? 'أصوات الألعاب والمؤثرات'
+                    : 'Game sound effects',
+                subtitle: language.isArabic
+                    ? 'أصوات التفاعل، البيانو، تركيب البازل، والفوز'
+                    : 'Pops, jigsaw snaps, piano notes & win chimes',
+                onChanged: (val) async {
+                  HapticFeedback.selectionClick();
+                  await ref
+                      .read(gameSfxEnabledProvider.notifier)
+                      .setEnabled(val);
+                  if (context.mounted) {
+                    showAppToast(
+                      context,
+                      val
+                          ? copy.t(
+                              'تم تشغيل أصوات الألعاب 🔊',
+                              'Game sound effects enabled 🔊',
+                            )
+                          : copy.t(
+                              'تم كتم أصوات الألعاب 🔇',
+                              'Game sound effects muted 🔇',
+                            ),
+                      icon: val
+                          ? Icons.volume_up_rounded
+                          : Icons.volume_off_rounded,
+                    );
+                  }
+                },
+              ),
+            ),
+          ),
+        ),
         const SliverToBoxAdapter(child: SizedBox(height: 24)),
       ],
+    );
+  }
+}
+
+class _SettingsSwitchCard extends StatelessWidget {
+  const _SettingsSwitchCard({
+    required this.switchKey,
+    required this.enabled,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onChanged,
+  });
+
+  final Key switchKey;
+  final bool enabled;
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final ValueChanged<bool> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final brand = brandOf(context);
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: cardDecorationOf(context),
+      child: Row(
+        children: [
+          Container(
+            width: 40,
+            height: 40,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: brand.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: brand, size: 22),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: TextStyle(
+                    fontSize: 17,
+                    fontWeight: FontWeight.w800,
+                    color: inkOf(context),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  subtitle,
+                  style: TextStyle(
+                    fontSize: 12.5,
+                    color: mutedInkOf(context),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          Switch.adaptive(
+            key: switchKey,
+            value: enabled,
+            activeTrackColor: brand,
+            onChanged: onChanged,
+          ),
+        ],
+      ),
     );
   }
 }

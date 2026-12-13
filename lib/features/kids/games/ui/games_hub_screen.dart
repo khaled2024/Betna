@@ -13,6 +13,7 @@ import '../../../profiles/logic/profiles_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
 import '../../logic/kids_providers.dart';
 import '../../logic/stars_provider.dart';
+import '../../ui/hero_certificate_screen.dart';
 import '../../ui/time_up_screen.dart';
 import '../data/color_game.dart';
 import '../data/count_game.dart';
@@ -26,15 +27,19 @@ import '../logic/games_provider.dart';
 import '../../bedtime/logic/bedtime_gate.dart';
 import '../../bedtime/ui/bedtime_story_screen.dart';
 import 'balance_scale_game_screen.dart';
+import 'balloon_pop_game_screen.dart';
 import 'brush_teeth_game_screen.dart';
 import 'color_game_screen.dart';
+import 'connect_dots_game_screen.dart';
 import 'count_game_screen.dart';
 import 'dress_game_screen.dart';
 import 'find_game_screen.dart';
 import 'jigsaw_game_screen.dart';
 import 'letter_fishing_game_screen.dart';
 import 'letters_game_screen.dart';
+import 'little_chef_game_screen.dart';
 import 'pattern_game_screen.dart';
+import 'piano_music_game_screen.dart';
 import 'pillars_game_screen.dart';
 import 'puzzle_game_screen.dart';
 import 'more_game_screen.dart';
@@ -133,6 +138,46 @@ class _GamesHubScreenState extends ConsumerState<GamesHubScreen> {
         badge: copy.t('جديد ✨', 'New ✨'),
         previewAsset: 'assets/jigsaw/fish.jpg',
         onTap: () => _open(const JigsawGameScreen()),
+      ),
+      _HubGame(
+        emoji: '🍕',
+        title: copy.t('مطبخ الشيف الصغير', 'Little Chef'),
+        subtitle: copy.t('اطبخ بيتزا وتورتة وسندوتش', 'Cook pizza, cake & sandwich'),
+        color: const Color(0xFFFFE4D4),
+        banner: const Color(0xFFE65100),
+        category: _GameCategory.creative,
+        badge: copy.t('جديد ✨', 'New ✨'),
+        onTap: () => _open(const LittleChefGameScreen()),
+      ),
+      _HubGame(
+        emoji: '🎹',
+        title: copy.t('بيانو الموسيقى', 'Music & Sounds'),
+        subtitle: copy.t('عزف حر + أغاني بالنور + حيوانات', 'Free play, songs & animal quiz'),
+        color: const Color(0xFFFFE0F0),
+        banner: const Color(0xFFEC4899),
+        category: _GameCategory.creative,
+        badge: copy.t('٣ أوضاع', '3 Modes'),
+        onTap: () => _open(const PianoMusicGameScreen()),
+      ),
+      _HubGame(
+        emoji: '🎈',
+        title: copy.t('فرقع البالونات', 'Balloon Pop'),
+        subtitle: copy.t('أرقام وحروف وألوان طايرة', 'Pop numbers, letters & colors'),
+        color: const Color(0xFFD9F2FF),
+        banner: const Color(0xFF0EA5E9),
+        category: _GameCategory.action,
+        badge: copy.t('جديد ✨', 'New ✨'),
+        onTap: () => _open(const BalloonPopGameScreen()),
+      ),
+      _HubGame(
+        emoji: '✨',
+        title: copy.t('توصيل النقاط', 'Connect Dots'),
+        subtitle: copy.t('وصّل النجوم واكتشف الصورة', 'Connect stars to reveal art'),
+        color: const Color(0xFFE8E2FF),
+        banner: const Color(0xFF7C3AED),
+        category: _GameCategory.learn,
+        badge: copy.t('فضاء 🚀', 'Space 🚀'),
+        onTap: () => _open(const ConnectDotsGameScreen()),
       ),
       _HubGame(
         emoji: '👗',
@@ -470,6 +515,13 @@ class _GamesHubScreenState extends ConsumerState<GamesHubScreen> {
                           ),
                         ),
                         const SizedBox(width: 8),
+                        // Hero Certificate Trophy Button
+                        _GlossyNavButton(
+                          icon: Icons.emoji_events_rounded,
+                          color: const Color(0xFFF59E0B),
+                          onTap: () => _open(const HeroCertificateScreen()),
+                        ),
+                        const SizedBox(width: 6),
                         // Stars + Games Count Pill
                         Container(
                           padding: const EdgeInsets.symmetric(

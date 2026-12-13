@@ -8,8 +8,10 @@ import 'package:home_helper/features/kids/games/data/jigsaw_game.dart';
 import 'package:home_helper/features/kids/games/data/letters_game.dart';
 import 'package:home_helper/features/kids/games/data/ttt_game.dart';
 import 'package:home_helper/features/kids/games/ui/balance_scale_game_screen.dart';
+import 'package:home_helper/features/kids/games/ui/balloon_pop_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/brush_teeth_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/color_game_screen.dart';
+import 'package:home_helper/features/kids/games/ui/connect_dots_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/count_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/dress_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/find_game_screen.dart';
@@ -17,11 +19,13 @@ import 'package:home_helper/features/kids/games/ui/games_hub_screen.dart';
 import 'package:home_helper/features/kids/games/ui/jigsaw_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/letter_fishing_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/letters_game_screen.dart';
+import 'package:home_helper/features/kids/games/ui/little_chef_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/memory_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/mole_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/more_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/odd_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/pattern_game_screen.dart';
+import 'package:home_helper/features/kids/games/ui/piano_music_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/pillars_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/puzzle_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/scavenger_game_screen.dart';
@@ -29,6 +33,9 @@ import 'package:home_helper/features/kids/games/ui/shadow_match_game_screen.dart
 import 'package:home_helper/features/kids/games/ui/snakes_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/ttt_game_screen.dart';
 import 'package:home_helper/features/kids/games/ui/water_pipes_game_screen.dart';
+import 'package:home_helper/features/kids/pet/data/pet_models.dart';
+import 'package:home_helper/features/kids/pet/ui/pet_screen.dart';
+import 'package:home_helper/features/kids/ui/hero_certificate_screen.dart';
 
 Widget _wrap(Widget child, {ThemeMode mode = ThemeMode.light}) => ProviderScope(
   child: MaterialApp(
@@ -89,6 +96,12 @@ void main() {
       ('Snakes', () => const SnakesGameScreen(seed: 1)),
       ('Puzzle', () => const PuzzleGameScreen(seed: 1)),
       ('Jigsaw', () => const JigsawGameScreen()),
+      ('LittleChef', () => const LittleChefGameScreen()),
+      ('PianoMusic', () => const PianoMusicGameScreen()),
+      ('BalloonPop', () => const BalloonPopGameScreen()),
+      ('ConnectDots', () => const ConnectDotsGameScreen()),
+      ('PetRoom', () => const PetScreen()),
+      ('HeroCertificate', () => const HeroCertificateScreen()),
       ('Dress', () => const DressGameScreen()),
     ];
 
@@ -99,7 +112,9 @@ void main() {
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         // Phone portrait Light Mode
-        await tester.binding.setSurfaceSize(const Size(390, 844));
+        await tester.binding.setSurfaceSize(
+          name == 'PetRoom' ? const Size(480, 844) : const Size(390, 844),
+        );
         await tester.pumpWidget(_wrap(build(), mode: ThemeMode.light));
         await tester.pump(const Duration(milliseconds: 900));
         expect(
@@ -162,7 +177,7 @@ void main() {
       await tester.pumpWidget(_wrap(const GamesHubScreen()));
       await tester.pump(const Duration(milliseconds: 900));
 
-      expect(find.text('21 🎮'), findsOneWidget);
+      expect(find.text('25 🎮'), findsOneWidget);
 
       await tester.tap(find.text('ذكاء ومنطق'));
       await tester.pump(const Duration(milliseconds: 900));
@@ -171,7 +186,7 @@ void main() {
       await tester.tap(find.text('الكل'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 900));
-      expect(find.text('21 🎮'), findsOneWidget);
+      expect(find.text('25 🎮'), findsOneWidget);
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump(const Duration(milliseconds: 600));
@@ -404,6 +419,58 @@ void main() {
       await tester.pump();
       expect(find.textContaining('0/6'), findsOneWidget);
       expect(find.byKey(const ValueKey('jigsaw-piece-0')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    test('All 38 Game SFX, studio instrument & animal audio files and Pet Shop catalog are valid', () {
+      for (final name in [
+        'pop',
+        'snap',
+        'wrong',
+        'balloon_pop',
+        'sizzle',
+        'win',
+        for (var i = 0; i < 8; i++) 'note_$i',
+        for (var i = 0; i < 8; i++) 'marimba_$i',
+        for (var i = 0; i < 8; i++) 'bell_$i',
+        'animal_cat',
+        'animal_dog',
+        'animal_duck',
+        'animal_cow',
+        'animal_sheep',
+        'animal_lion',
+        'animal_frog',
+        'animal_rooster',
+      ]) {
+        final f = File('assets/audio/sfx/$name.m4a');
+        expect(f.existsSync(), isTrue, reason: 'Missing SFX $name.m4a');
+        expect(f.lengthSync(), greaterThan(2000));
+      }
+      expect(petShopCatalog.length, greaterThanOrEqualTo(12));
+    });
+
+    testWidgets('Piano switches instruments cleanly and Little Chef animates dough tap', (
+      tester,
+    ) async {
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+
+      await tester.pumpWidget(_wrap(const PianoMusicGameScreen()));
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.tap(find.textContaining('ماريمبا'));
+      await tester.pump();
+      await tester.tap(find.textContaining('أجراس'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+
+      await tester.pumpWidget(_wrap(const LittleChefGameScreen()));
+      await tester.pump(const Duration(milliseconds: 200));
+      // Tap dough stage center to trigger rolling pin & flour particles
+      await tester.tapAt(const Offset(195, 420));
+      await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
 
       await tester.pumpWidget(const SizedBox.shrink());

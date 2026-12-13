@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme.dart';
+import '../../../../core/audio/game_sfx.dart';
 import '../../../../core/ui/app_icons.dart';
 import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/fancy.dart';
@@ -115,6 +116,7 @@ class _JigsawGameScreenState extends ConsumerState<JigsawGameScreen> {
   Future<void> _snapPiece(int pieceIndex) async {
     if (_won || _placed.contains(pieceIndex)) return;
     HapticFeedback.mediumImpact();
+    GameSfx.snap();
     _snapTimer?.cancel();
     setState(() {
       _placed.add(pieceIndex);
@@ -134,6 +136,7 @@ class _JigsawGameScreenState extends ConsumerState<JigsawGameScreen> {
   Future<void> _onWin() async {
     setState(() => _won = true);
     HapticFeedback.heavyImpact();
+    GameSfx.win();
     final copy = ref.read(appCopyProvider);
     showConfettiBurst(context);
     final updated = await recordJigsawStar(_scene.id, _difficulty);

@@ -59,6 +59,7 @@ abstract final class StorageKeys {
   static const appLanguage = 'app_language';
   static const appThemeMode = 'app_theme_mode';
   static const splashSoundEnabled = 'splash_sound_enabled';
+  static const gameSfxEnabled = 'game_sfx_enabled';
   static const stars = 'stars';
   static const budget = 'budget';
   static const notes = 'notes';

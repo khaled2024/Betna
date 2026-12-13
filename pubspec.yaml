@@ -94,6 +94,7 @@ flutter:
     - assets/audio/wudu/
     - assets/audio/duas/
     - assets/audio/splash/
+    - assets/audio/sfx/
     - assets/jigsaw/
     - assets/islamic_stories/
     - assets/islamic_stories/magazines/islamic_abu_bakr/

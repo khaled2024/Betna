@@ -5,13 +5,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../app/theme.dart';
+import '../../../../core/audio/game_sfx.dart';
 import '../../../../core/ui/app_popups.dart';
+import '../../../../core/ui/app_toast.dart';
 import '../../../../core/ui/fancy.dart';
 import '../../../../core/ui/motion.dart';
 import '../../../profiles/data/profile.dart';
 import '../../../profiles/logic/profiles_provider.dart';
 import '../../../settings/logic/app_language_provider.dart';
 import '../../duas/ui/duas_screen.dart';
+import '../../logic/stars_provider.dart';
 import '../../wudu/ui/wudu_screen.dart';
 import '../../games/ui/game_toast.dart';
 import '../../games/ui/kids_play_frame.dart';
@@ -128,11 +131,25 @@ class _PetScreenState extends ConsumerState<PetScreen>
     }
   }
 
+  Future<void> _openStarShop() async {
+    HapticFeedback.selectionClick();
+    GameSfx.pop();
+    await showAppBottomSheet<void>(
+      context: context,
+      builder: (_) => const _PetStarShopSheet(),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final copy = ref.watch(appCopyProvider);
     final ar = copy.isArabic;
     final pet = ref.watch(petProvider);
+    final totalStars = ref.watch(starsProvider).total;
+    final spendableStars = (totalStars - pet.spentStars).clamp(0, 99999);
+    final hatItem = petShopItemById(pet.equippedHat);
+    final toyItem = petShopItemById(pet.equippedToy);
+    final decorItem = petShopItemById(pet.equippedDecor);
     final accent = pet.species.accent();
     final wash = pet.species.wash();
     final dark = isDarkOf(context);
@@ -290,8 +307,50 @@ class _PetScreenState extends ConsumerState<PetScreen>
                           ),
                           child: Stack(
                             alignment: Alignment.center,
+                            clipBehavior: Clip.none,
                             children: [
+                              if (decorItem != null)
+                                Positioned(
+                                  top: -8,
+                                  left: -14,
+                                  child: Text(
+                                    decorItem.emoji,
+                                    style: const TextStyle(fontSize: 32),
+                                  ),
+                                ),
                               PetGlyph(pet: pet, size: 72),
+                              if (hatItem != null)
+                                Positioned(
+                                  top: 8,
+                                  child: Text(
+                                    hatItem.emoji,
+                                    style: const TextStyle(fontSize: 32),
+                                  ),
+                                ),
+                              if (toyItem != null)
+                                Positioned(
+                                  bottom: 8,
+                                  right: -6,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(4),
+                                    decoration: BoxDecoration(
+                                      color: dark
+                                          ? const Color(0xFF282236)
+                                          : Colors.white,
+                                      shape: BoxShape.circle,
+                                      boxShadow: const [
+                                        BoxShadow(
+                                          color: Color(0x22000000),
+                                          blurRadius: 6,
+                                        ),
+                                      ],
+                                    ),
+                                    child: Text(
+                                      toyItem.emoji,
+                                      style: const TextStyle(fontSize: 24),
+                                    ),
+                                  ),
+                                ),
                               if (_heartBurst > 0)
                                 Positioned(
                                   top: 12,
@@ -340,6 +399,53 @@ class _PetScreenState extends ConsumerState<PetScreen>
                       fontSize: 14,
                       fontWeight: FontWeight.w700,
                       color: accent,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  // Star Shop CTA button inside Pet Room
+                  Pressable(
+                    key: const Key('pet-star-shop-btn'),
+                    onTap: _openStarShop,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 10,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFFFFB300), Color(0xFFF59E0B)],
+                        ),
+                        borderRadius: BorderRadius.circular(99),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x38D97706),
+                            blurRadius: 12,
+                            offset: Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const Text('🛍️', style: TextStyle(fontSize: 18)),
+                          const SizedBox(width: 8),
+                          Flexible(
+                            child: Text(
+                              copy.t(
+                                'متجر الأليف ($spendableStars ⭐)',
+                                'Pet Shop ($spendableStars ⭐)',
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontSize: 14,
+                                fontWeight: FontWeight.w900,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                   const SizedBox(height: 14),
@@ -700,6 +806,211 @@ class PetGlyph extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _PetStarShopSheet extends ConsumerWidget {
+  const _PetStarShopSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final copy = ref.watch(appCopyProvider);
+    final ar = copy.isArabic;
+    final pet = ref.watch(petProvider);
+    final totalStars = ref.watch(starsProvider).total;
+    final available = (totalStars - pet.spentStars).clamp(0, 99999);
+    final dark = isDarkOf(context);
+
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.76,
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      copy.t('🛍️ متجر الصاحب الأليف', '🛍️ Pet Star Shop'),
+                      style: TextStyle(
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                        color: inkOf(context),
+                      ),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: dark
+                          ? const Color(0x33F59E0B)
+                          : const Color(0xFFFFF3CC),
+                      borderRadius: BorderRadius.circular(99),
+                    ),
+                    child: Text(
+                      '⭐ $available',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w900,
+                        color: dark
+                            ? const Color(0xFFFFD166)
+                            : const Color(0xFF9A6500),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Flexible(
+                child: GridView.builder(
+                  shrinkWrap: true,
+                  physics: const BouncingScrollPhysics(),
+                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    mainAxisSpacing: 10,
+                    crossAxisSpacing: 10,
+                    childAspectRatio: 0.84,
+                  ),
+                  itemCount: petShopCatalog.length,
+                  itemBuilder: (ctx, i) {
+                    final item = petShopCatalog[i];
+                    final owned =
+                        item.slot != PetShopSlot.treatPack &&
+                        pet.ownedItems.contains(item.id);
+                    final equipped =
+                        pet.equippedHat == item.id ||
+                        pet.equippedToy == item.id ||
+                        pet.equippedDecor == item.id;
+                    final canAfford = owned || available >= item.cost;
+
+                    return GestureDetector(
+                      key: ValueKey('pet-shop-${item.id}'),
+                      onTap: () async {
+                        final ok = await ref
+                            .read(petProvider.notifier)
+                            .buyOrEquip(item, totalStarsEarned: totalStars);
+                        if (!ctx.mounted) return;
+                        if (ok) {
+                          HapticFeedback.mediumImpact();
+                          GameSfx.snap();
+                          showAppToast(
+                            ctx,
+                            owned
+                                ? copy.t(
+                                    equipped
+                                        ? 'شيلنا ${item.titleAr}'
+                                        : 'لبّسنا ${item.titleAr} ✨',
+                                    equipped
+                                        ? 'Removed ${item.titleEn}'
+                                        : 'Equipped ${item.titleEn} ✨',
+                                  )
+                                : copy.t(
+                                    'مبروك! اشتريت ${item.titleAr} ${item.emoji}',
+                                    'Yay! Bought ${item.titleEn} ${item.emoji}',
+                                  ),
+                            celebrate: !owned,
+                          );
+                        } else {
+                          HapticFeedback.lightImpact();
+                          GameSfx.wrong();
+                          showAppToast(
+                            ctx,
+                            copy.t(
+                              'محتاج ${item.cost} ⭐ — العب لعبة واكسب نجوم!',
+                              'Needs ${item.cost} ⭐ — play a game to earn stars!',
+                            ),
+                            tone: AppToastTone.warning,
+                          );
+                        }
+                      },
+                      child: AnimatedContainer(
+                        duration: const Duration(milliseconds: 180),
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: equipped
+                              ? const Color(
+                                  0xFF22C55E,
+                                ).withValues(alpha: dark ? 0.25 : 0.14)
+                              : cardColorOf(context),
+                          borderRadius: BorderRadius.circular(18),
+                          border: Border.all(
+                            color: equipped
+                                ? const Color(0xFF22C55E)
+                                : (owned
+                                      ? const Color(0xFF38BDF8)
+                                      : hairlineOf(context)),
+                            width: equipped ? 2.2 : 1.4,
+                          ),
+                        ),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              item.emoji,
+                              style: const TextStyle(fontSize: 32),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              item.title(ar),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w800,
+                                color: inkOf(context),
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 2,
+                              ),
+                              decoration: BoxDecoration(
+                                color: equipped
+                                    ? const Color(0xFF22C55E)
+                                    : (owned
+                                          ? const Color(0xFF0EA5E9)
+                                          : (canAfford
+                                                ? const Color(0xFFF59E0B)
+                                                : Colors.grey.withValues(
+                                                    alpha: 0.4,
+                                                  ))),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                equipped
+                                    ? copy.t('مُجهَّز ✓', 'On ✓')
+                                    : (owned
+                                          ? copy.t('استخدم', 'Use')
+                                          : '${item.cost} ⭐'),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w900,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

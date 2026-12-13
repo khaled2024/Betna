@@ -67,4 +67,71 @@ class PetNotifier extends Notifier<PetState> {
   /// Gentle cuddle/pet interaction.
   Future<void> cuddle() =>
       _set(state.copyWith(happiness: (state.happiness + 5).clamp(10, 100)));
+
+  /// Buys (using available stars) or equips/toggles a shop item for the pet!
+  /// Returns `true` when purchased or toggled, `false` if not enough stars.
+  Future<bool> buyOrEquip(
+    PetShopItem item, {
+    required int totalStarsEarned,
+  }) async {
+    final available = (totalStarsEarned - state.spentStars).clamp(0, 99999);
+    final isOwned =
+        item.slot != PetShopSlot.treatPack &&
+        state.ownedItems.contains(item.id);
+
+    if (isOwned) {
+      await _set(_toggleEquip(state, item));
+      return true;
+    }
+
+    if (available < item.cost) return false;
+
+    if (item.slot == PetShopSlot.treatPack) {
+      await _set(
+        state.copyWith(
+          spentStars: state.spentStars + item.cost,
+          treats: state.treats + 3,
+          xp: state.xp + 10,
+          happiness: (state.happiness + 10).clamp(10, 100),
+        ),
+      );
+      return true;
+    }
+
+    final nextOwned = [...state.ownedItems, item.id];
+    var next = state.copyWith(
+      spentStars: state.spentStars + item.cost,
+      ownedItems: nextOwned,
+      happiness: (state.happiness + 12).clamp(10, 100),
+    );
+    next = _toggleEquip(next, item, forceOn: true);
+    await _set(next);
+    return true;
+  }
+
+  PetState _toggleEquip(
+    PetState base,
+    PetShopItem item, {
+    bool forceOn = false,
+  }) {
+    switch (item.slot) {
+      case PetShopSlot.hat:
+        final nextVal = (!forceOn && base.equippedHat == item.id)
+            ? null
+            : item.id;
+        return base.copyWith(equippedHat: () => nextVal);
+      case PetShopSlot.toy:
+        final nextVal = (!forceOn && base.equippedToy == item.id)
+            ? null
+            : item.id;
+        return base.copyWith(equippedToy: () => nextVal);
+      case PetShopSlot.decor:
+        final nextVal = (!forceOn && base.equippedDecor == item.id)
+            ? null
+            : item.id;
+        return base.copyWith(equippedDecor: () => nextVal);
+      case PetShopSlot.treatPack:
+        return base;
+    }
+  }
 }
