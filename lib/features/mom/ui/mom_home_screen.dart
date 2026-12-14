@@ -29,6 +29,8 @@ import '../../profiles/ui/avatar_picker_sheet.dart';
 import '../../profiles/ui/avatar_view.dart';
 import '../../settings/logic/app_language_provider.dart';
 import '../../settings/ui/settings_nav.dart';
+import '../tasks/home_tasks_provider.dart';
+import '../tasks/mom_tasks_screen.dart';
 import 'mom_shell.dart';
 
 part 'mom_sections.dart';
@@ -72,6 +74,9 @@ class MomHomeScreen extends ConsumerWidget {
     final openNotes = ref.watch(
       notesProvider.select((list) => list.where((n) => !n.done).length),
     );
+    final homeTasks = ref.watch(homeTasksProvider);
+    final openTasks = homeTasks.where((t) => !t.done).toList();
+    final doneTasksCount = homeTasks.length - openTasks.length;
     // Rebuild kid corner cards only when visible counts change.
     ref.watch(starsProvider.select((s) => s.todayStars.length));
     ref.watch(watchUsageProvider);
@@ -328,6 +333,27 @@ class MomHomeScreen extends ConsumerWidget {
               ),
             ),
 
+          // Smart Mom Home Tasks Live Card
+          _SectionTitle(copy.t('مهام البيت الذكية', 'Smart Home Tasks')),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            sliver: SliverToBoxAdapter(
+              child: EntranceAnimation(
+                index: 2,
+                child: _MomTasksHomeCard(
+                  total: homeTasks.length,
+                  done: doneTasksCount,
+                  nextTaskTitle: openTasks.isEmpty ? null : openTasks.first.title,
+                  nextTaskEmoji: openTasks.isEmpty ? '✨' : openTasks.first.emoji,
+                  copy: copy,
+                  onOpen: () => open(const MomTasksScreen()),
+                  onOpenAi: () =>
+                      open(const MomTasksScreen(openAiOnStart: true)),
+                ),
+              ),
+            ),
+          ),
+
           // Today's Meal + Week Strip Section
           _SectionTitle(copy.t('مطبخ النهاردة', 'Today in the kitchen')),
           SliverPadding(
@@ -573,6 +599,178 @@ class _QuickDockButton extends StatelessWidget {
                   ),
                 ),
               ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MomTasksHomeCard extends StatelessWidget {
+  const _MomTasksHomeCard({
+    required this.total,
+    required this.done,
+    required this.nextTaskTitle,
+    required this.nextTaskEmoji,
+    required this.copy,
+    required this.onOpen,
+    required this.onOpenAi,
+  });
+
+  final int total;
+  final int done;
+  final String? nextTaskTitle;
+  final String nextTaskEmoji;
+  final AppCopy copy;
+  final VoidCallback onOpen;
+  final VoidCallback onOpenAi;
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
+    final accent = const Color(0xFF7B68EE);
+    final left = (total - done).clamp(0, 999);
+    final progress = total == 0 ? 0.0 : done / total;
+
+    return Pressable(
+      onTap: onOpen,
+      child: Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: dark
+                ? [
+                    Color.alphaBlend(
+                      accent.withValues(alpha: 0.22),
+                      const Color(0xFF1D1A2B),
+                    ),
+                    const Color(0xFF161321),
+                  ]
+                : [
+                    Colors.white,
+                    Color.alphaBlend(
+                      accent.withValues(alpha: 0.09),
+                      Colors.white,
+                    ),
+                  ],
+          ),
+          borderRadius: BorderRadius.circular(26),
+          border: Border.all(
+            color: accent.withValues(alpha: dark ? 0.34 : 0.22),
+            width: 1.6,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: accent.withValues(alpha: dark ? 0.16 : 0.10),
+              blurRadius: 18,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.16),
+                    borderRadius: BorderRadius.circular(16),
+                  ),
+                  alignment: Alignment.center,
+                  child: EmojiIcon(nextTaskEmoji, size: 24),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        left == 0
+                            ? copy.t(
+                                'كل مهام البيت خلصت النهاردة! 🎉',
+                                'All home tasks done today! 🎉',
+                              )
+                            : copy.t(
+                                'متبقي $left مهام في البيت',
+                                '$left home tasks left today',
+                              ),
+                        style: TextStyle(
+                          fontSize: 15.5,
+                          fontWeight: FontWeight.w900,
+                          color: inkOf(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        nextTaskTitle != null
+                            ? copy.t('الجاية: $nextTaskTitle', 'Next: $nextTaskTitle')
+                            : copy.t(
+                                'اضغطي لإضافة مهام أو خطة ذكية',
+                                'Tap to add tasks or ask AI',
+                              ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
+                          color: mutedInkOf(context),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Pressable(
+                  onTap: onOpenAi,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 11,
+                      vertical: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF7B68EE), Color(0xFFEC4899)],
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.auto_awesome_rounded,
+                          size: 15,
+                          color: Colors.white,
+                        ),
+                        const SizedBox(width: 4),
+                        Text(
+                          copy.t('اقتراح AI', 'AI Ideas'),
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(99),
+              child: LinearProgressIndicator(
+                value: progress,
+                minHeight: 8,
+                backgroundColor: accent.withValues(alpha: 0.14),
+                valueColor: AlwaysStoppedAnimation(accent),
+              ),
+            ),
           ],
         ),
       ),

@@ -80,7 +80,9 @@ abstract final class HealthReminders {
     if (!_ready) return;
     try {
       final plan = _plan(data, DateTime.now());
-      await _plugin.cancelAll();
+      for (var i = 0; i < _maxPending; i++) {
+        await _plugin.cancel(id: i);
+      }
       if (plan.isEmpty) return;
       await _askOnce();
       var id = 0;

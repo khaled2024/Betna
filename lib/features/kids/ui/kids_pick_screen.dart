@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,6 +32,8 @@ import '../pet/logic/pet_provider.dart';
 import '../pet/ui/pet_screen.dart';
 import '../stories/ui/kid_hero_story_screen.dart';
 import '../wudu/ui/wudu_screen.dart';
+import '../../coloring/logic/kid_art_store.dart';
+import '../../coloring/ui/kid_art_gallery_screen.dart';
 import '../../coloring/ui/kids_coloring_screen.dart';
 import 'pin_dialog.dart';
 import 'player/kids_player_screen.dart';
@@ -220,6 +224,8 @@ class KidsPickScreen extends ConsumerWidget {
     final todayFoods = lunchFoods(
       ref.watch(lunchDaysProvider.select((d) => d[todayKey] ?? const <String>[])),
     );
+    final fridgeArts = ref.watch(kidArtProvider);
+    final fridgeDir = ref.watch(kidArtDirProvider).value;
 
     final lunchTitle = copy.g('علبة النهاردة', 'علبة النهاردة', 'Today’s box');
     final lunchEmpty = copy.g(
@@ -449,6 +455,24 @@ class KidsPickScreen extends ConsumerWidget {
                                     onTap: () => _openLunch(context, ref),
                                   ),
                                 ),
+                                const SizedBox(height: 12),
+                                // Public Showcase: Kid's Fridge Gallery right on Kids Home!
+                                EntranceAnimation(
+                                  index: 3,
+                                  child: _FridgeArtBanner(
+                                    kidName: kid.name,
+                                    arts: fridgeArts,
+                                    dir: fridgeDir,
+                                    arabic: copy.isArabic,
+                                    onTap: () {
+                                      HapticFeedback.selectionClick();
+                                      Navigator.push(
+                                        context,
+                                        kidArtGalleryRoute(fromKids: true),
+                                      );
+                                    },
+                                  ),
+                                ),
                                 const SizedBox(height: 14),
                                 wide
                                     ? _WideActivities(activities: activities)
@@ -508,9 +532,6 @@ class _PinOnExitState extends ConsumerState<_PinOnExit> {
     );
   }
 }
-
-const _ink = Color(0xFF243047);
-const _muted = Color(0xFF6B6475);
 
 const _cardShadow = [
   BoxShadow(color: Color(0x14243047), blurRadius: 22, offset: Offset(0, 10)),
@@ -1419,6 +1440,216 @@ class _BuddyHeroBanner extends StatelessWidget {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Prominent Fridge Gallery Showcase right on the Kids Home Screen so the child
+/// always sees their hung drawings pinned with colorful magnets!
+class _FridgeArtBanner extends StatelessWidget {
+  const _FridgeArtBanner({
+    required this.kidName,
+    required this.arts,
+    required this.dir,
+    required this.arabic,
+    required this.onTap,
+  });
+
+  final String kidName;
+  final List<KidArt> arts;
+  final Directory? dir;
+  final bool arabic;
+  final VoidCallback onTap;
+
+  static const _magnetColors = [
+    Color(0xFFFF6F9C),
+    Color(0xFFFFB703),
+    Color(0xFF4B8FE8),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
+    final accent = const Color(0xFF0EA5E9);
+    final preview = arts.take(3).toList();
+
+    return Pressable(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: dark
+                ? const [Color(0xFF1B2436), Color(0xFF141B29)]
+                : const [Color(0xFFFFFFFF), Color(0xFFEAF4FF)],
+          ),
+          borderRadius: BorderRadius.circular(28),
+          border: Border.all(
+            color: accent.withValues(alpha: dark ? 0.35 : 0.28),
+            width: 2.2,
+          ),
+          boxShadow: _cardShadow,
+        ),
+        child: Row(
+          children: [
+            // Sleek silver fridge door handle bar
+            Container(
+              width: 6,
+              height: 56,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: dark
+                      ? const [Color(0xFF64748B), Color(0xFF334155)]
+                      : const [Color(0xFFCBD5E1), Color(0xFF94A3B8)],
+                ),
+                borderRadius: BorderRadius.circular(99),
+              ),
+            ),
+            const SizedBox(width: 12),
+            // Live magnetic polaroid miniatures of the child's drawings!
+            if (preview.isNotEmpty && dir != null)
+              SizedBox(
+                width: 96,
+                height: 62,
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  alignment: Alignment.center,
+                  children: [
+                    for (var i = 0; i < preview.length; i++)
+                      Positioned(
+                        left: i * 24.0,
+                        top: i == 1 ? 2 : 7,
+                        child: Transform.rotate(
+                          angle: (i - 1) * 0.11,
+                          child: _MiniPolaroid(
+                            file: File('${dir!.path}/${preview[i].fileName}'),
+                            magnet: _magnetColors[i % _magnetColors.length],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              )
+            else
+              Container(
+                width: 60,
+                height: 60,
+                decoration: BoxDecoration(
+                  color: accent.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                alignment: Alignment.center,
+                child: const EmojiIcon('🧲', size: 32),
+              ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          arabic
+                              ? 'تلاجة رسومات $kidName 🖼️'
+                              : '$kidName’s Fridge Gallery 🖼️',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: inkOf(context),
+                            fontSize: 16,
+                            fontWeight: FontWeight.w900,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    arts.isEmpty
+                        ? (arabic
+                              ? 'رسوماتك وتلوينك بتتعلّق هنا بالمغناطيس!'
+                              : 'Your drawings hang right here with magnets!')
+                        : (arabic
+                              ? '${arts.length} رسمة متعلّقة — اضغط عشان تتفرج عليها ✨'
+                              : '${arts.length} drawings hung — tap to admire ✨'),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: mutedInkOf(context),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _EnterMark(color: accent),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniPolaroid extends StatelessWidget {
+  const _MiniPolaroid({required this.file, required this.magnet});
+
+  final File file;
+  final Color magnet;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      alignment: Alignment.topCenter,
+      children: [
+        Container(
+          width: 44,
+          height: 50,
+          padding: const EdgeInsets.fromLTRB(3, 3, 3, 8),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(6),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x28000000),
+                blurRadius: 6,
+                offset: Offset(0, 3),
+              ),
+            ],
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(3),
+            child: Image.file(
+              file,
+              fit: BoxFit.cover,
+              cacheWidth: 120,
+              errorBuilder: (_, _, _) => const ColoredBox(
+                color: Color(0xFFF1F5F9),
+                child: Center(child: EmojiIcon('🎨', size: 18)),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          top: -4,
+          child: Container(
+            width: 10,
+            height: 10,
+            decoration: BoxDecoration(
+              color: magnet,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white, width: 1.4),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }

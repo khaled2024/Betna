@@ -90,4 +90,5 @@ abstract final class StorageKeys {
   static const onboardingDone = 'onboarding_done';
   static const spotlightProfilesDone = 'spotlight_profiles_done';
   static const spotlightMomDone = 'spotlight_mom_done';
+  static const momTasks = 'mom_tasks';
 }
