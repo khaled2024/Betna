@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -119,7 +117,6 @@ class MomShellState extends ConsumerState<MomShell> {
   Widget build(BuildContext context) {
     final copy = ref.watch(appCopyProvider);
     final dark = isDarkOf(context);
-    final brand = brandOf(context);
     final tabs = [
       (AppIcons.home, copy.tabToday),
       (AppIcons.meal, copy.tabKitchen),
@@ -147,47 +144,33 @@ class MomShellState extends ConsumerState<MomShell> {
       bottomNavigationBar: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(28),
-            child: BackdropFilter(
-              filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-              child: Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: cardColorOf(context).withValues(
-                    alpha: dark ? 0.82 : 0.88,
-                  ),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(
-                    color: dark
-                        ? Colors.white.withValues(alpha: 0.12)
-                        : brand.withValues(alpha: 0.14),
-                    width: 1.2,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: dark ? 0.36 : 0.10),
-                      blurRadius: 28,
-                      offset: const Offset(0, 12),
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+            decoration: tactileDecoration(
+              fill: cardColorOf(context),
+              border: hairlineOf(context),
+              rim: dark ? const Color(0xFF0E0C10) : tactileRim,
+              radius: 99,
+              borderWidth: 1.5,
+              rimHeight: 3.5,
+              dark: dark,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                for (final (i, tab) in tabs.indexed)
+                  Expanded(
+                    flex: _tab == i ? 3 : 2,
+                    child: _TabButton(
+                      key: _tabKeys[i],
+                      icon: tab.$1,
+                      label: tab.$2,
+                      selected: _tab == i,
+                      onTap: () => goTab(i),
                     ),
-                  ],
-                ),
-                child: Row(
-                  children: [
-                    for (final (i, tab) in tabs.indexed)
-                      Expanded(
-                        child: _TabButton(
-                          key: _tabKeys[i],
-                          icon: tab.$1,
-                          label: tab.$2,
-                          selected: _tab == i,
-                          onTap: () => goTab(i),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
+                  ),
+              ],
             ),
           ),
         ),
@@ -220,50 +203,38 @@ class _TabButton extends StatelessWidget {
       padding: EdgeInsets.zero,
       onPressed: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 240),
+        duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
-        margin: const EdgeInsets.symmetric(horizontal: 2, vertical: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+        height: 44,
+        padding: EdgeInsets.symmetric(horizontal: selected ? 12 : 6),
         decoration: BoxDecoration(
-          gradient: selected
-              ? LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    brand.withValues(alpha: dark ? 0.26 : 0.16),
-                    brand.withValues(alpha: dark ? 0.14 : 0.08),
-                  ],
-                )
-              : null,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected
-                ? brand.withValues(alpha: 0.24)
-                : Colors.transparent,
-            width: 1,
-          ),
+          color: selected
+              ? brand.withValues(alpha: dark ? 0.22 : 0.12)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(99),
         ),
-        child: Column(
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            AnimatedScale(
-              duration: const Duration(milliseconds: 240),
-              curve: Curves.easeOutBack,
-              scale: selected ? 1.1 : 1,
-              child: Icon(icon, size: 22, color: color),
-            ),
-            const SizedBox(height: 4),
-            AnimatedDefaultTextStyle(
-              duration: const Duration(milliseconds: 200),
-              style: TextStyle(
-                fontFamily: appFont,
-                fontSize: 11,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: color,
-                height: 1.1,
+            Icon(icon, size: 20, color: color),
+            if (selected) ...[
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontFamily: appFont,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w700,
+                    color: color,
+                    height: 1.1,
+                  ),
+                ),
               ),
-              child: Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
+            ],
           ],
         ),
       ),

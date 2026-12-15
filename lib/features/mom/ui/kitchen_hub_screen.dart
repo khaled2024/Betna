@@ -73,7 +73,7 @@ class KitchenHubScreen extends ConsumerWidget {
           parent: AlwaysScrollableScrollPhysics(),
         ),
         slivers: [
-          // 1. Curved Atmospheric Header + Unified Today & AI Chef Hero
+          // 1. Clean Airy Header + Unified Today & AI Chef Hero
           SliverToBoxAdapter(
             child: Container(
               padding: EdgeInsets.fromLTRB(
@@ -83,35 +83,20 @@ class KitchenHubScreen extends ConsumerWidget {
                 20,
               ),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: dark
-                      ? [
-                          Color.alphaBlend(
-                            brand.withValues(alpha: 0.18),
-                            const Color(0xFF1C1726),
-                          ),
-                          const Color(0xFF15121D),
-                        ]
-                      : [
-                          Color.alphaBlend(
-                            brand.withValues(alpha: 0.11),
-                            const Color(0xFFFFFAF7),
-                          ),
-                          Color.alphaBlend(
-                            brand.withValues(alpha: 0.03),
-                            pageBgOf(context),
-                          ),
-                        ],
-                ),
+                color: dark
+                    ? Color.alphaBlend(
+                        brand.withValues(alpha: 0.06),
+                        cardColorOf(context),
+                      )
+                    : Color.alphaBlend(
+                        brand.withValues(alpha: 0.04),
+                        Colors.white,
+                      ),
                 borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(32),
+                  bottom: Radius.circular(24),
                 ),
                 border: Border(
-                  bottom: BorderSide(
-                    color: brand.withValues(alpha: dark ? 0.18 : 0.10),
-                  ),
+                  bottom: BorderSide(color: hairlineOf(context), width: 1),
                 ),
               ),
               child: Column(
@@ -129,9 +114,9 @@ class KitchenHubScreen extends ConsumerWidget {
                                 Text(
                                   copy.kitchenTitle,
                                   style: TextStyle(
-                                    fontSize: 30,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.5,
+                                    fontSize: 26,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -0.3,
                                     color: inkOf(context),
                                   ),
                                 ),

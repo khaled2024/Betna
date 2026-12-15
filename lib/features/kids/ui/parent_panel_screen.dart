@@ -796,6 +796,8 @@ class _VideoTile extends ConsumerWidget {
                             ),
                           ],
                         ),
+                        if (video.isYoutube)
+                          DownloadErrorNote(youtubeId: video.youtubeId),
                       ],
                     ),
                   ),

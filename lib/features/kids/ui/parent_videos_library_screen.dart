@@ -10,6 +10,7 @@ import '../../../core/ui/cached_image.dart';
 import '../../../core/ui/fancy.dart';
 import '../../../core/ui/ios_dialogs.dart';
 import '../../../core/ui/ios_page.dart';
+import '../../downloads/logic/downloads_provider.dart';
 import '../../downloads/ui/download_button.dart';
 import '../../profiles/logic/profiles_provider.dart';
 import '../../settings/logic/app_language_provider.dart';
@@ -460,134 +461,203 @@ class _LibraryVideoRow extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final kidAccent = ref.watch(kidAccentProvider);
     final copy = ref.watch(appCopyProvider);
+    final dark = isDarkOf(context);
+    final dlItem = video.isYoutube
+        ? ref.watch(downloadsProvider.select((s) => s[video.youtubeId]))
+        : null;
 
     final card = GestureDetector(
       onTap: selecting ? onToggleSelect : null,
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          color: selected
-              ? kidAccent.withValues(alpha: 0.1)
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(10),
+        decoration: tactileDecoration(
+          fill: selected
+              ? Color.alphaBlend(
+                  kidAccent.withValues(alpha: dark ? 0.18 : 0.08),
+                  cardColorOf(context),
+                )
               : cardColorOf(context),
-          borderRadius: BorderRadius.circular(14),
-          border: selected
-              ? Border.all(color: kidAccent, width: 1.5)
-              : null,
+          border: selected ? kidAccent : hairlineOf(context),
+          rim: selected
+              ? Color.lerp(kidAccent, Colors.black, 0.2)!
+              : (dark ? const Color(0xFF0E0C10) : tactileRim),
+          radius: 20,
+          borderWidth: 1.5,
+          rimHeight: 3,
+          dark: dark,
         ),
-        child: Row(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (selecting)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(start: 10),
-                child: Icon(
-                  selected
-                      ? Icons.check_circle_rounded
-                      : Icons.radio_button_unchecked_rounded,
-                  color: selected ? kidAccent : mutedInkOf(context),
-                  size: 24,
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                if (selecting) ...[
+                  Icon(
+                    selected
+                        ? Icons.check_circle_rounded
+                        : Icons.radio_button_unchecked_rounded,
+                    color: selected ? kidAccent : mutedInkOf(context),
+                    size: 24,
+                  ),
+                  const SizedBox(width: 8),
+                ],
+                // Inset rounded thumbnail (auto-crops YouTube 4:3 black bars)
+                Container(
+                  width: video.isShort ? 56 : 92,
+                  height: 68,
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: hairlineOf(context),
+                      width: 1,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: video.thumbnailUrl.isNotEmpty
+                      ? Transform.scale(
+                          scale: video.isYoutube && !video.isShort ? 1.34 : 1.0,
+                          child: CachedImage(
+                            video.thumbnailUrl,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                _ThumbFallback(video: video),
+                          ),
+                        )
+                      : _ThumbFallback(video: video),
                 ),
-              ),
-            SizedBox(
-              width: video.isShort ? 58 : 96,
-              height: 66,
-              child: video.thumbnailUrl.isNotEmpty
-                  ? CachedImage(
-                      video.thumbnailUrl,
-                      fit: BoxFit.cover,
-                      errorBuilder: (_, _, _) => _ThumbFallback(video: video),
-                    )
-                  : _ThumbFallback(video: video),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      video.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
+                const SizedBox(width: 12),
+                // Title + Category & Quality badges
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        video.title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 14,
+                          height: 1.3,
+                          fontWeight: FontWeight.w700,
+                          color: inkOf(context),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          if (!video.isYoutube)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: video.source.color.withValues(alpha: 0.12),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                '${video.source.emoji} ${video.source.label(arabic: copy.isArabic)}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: video.source.color,
+                                ),
+                              ),
+                            ),
+                          GestureDetector(
+                            onTap: selecting ? onToggleSelect : onTapCategory,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: video.category.color
+                                    .withValues(alpha: dark ? 0.22 : 0.12),
+                                borderRadius: BorderRadius.circular(99),
+                                border: Border.all(
+                                  color: video.category.color
+                                      .withValues(alpha: 0.24),
+                                  width: 1,
+                                ),
+                              ),
+                              child: Text(
+                                '${video.category.emoji} ${video.category.label(arabic: copy.isArabic)}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: video.category.color,
+                                ),
+                              ),
+                            ),
+                          ),
+                          if (dlItem != null && dlItem.isDone)
+                            Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 7,
+                                vertical: 3,
+                              ),
+                              decoration: BoxDecoration(
+                                color: successColor.withValues(
+                                  alpha: dark ? 0.20 : 0.11,
+                                ),
+                                borderRadius: BorderRadius.circular(99),
+                              ),
+                              child: Text(
+                                dlItem.quality.isNotEmpty && dlItem.total > 0
+                                    ? '${dlItem.quality} · ${formatBytes(dlItem.total)}'
+                                    : formatBytes(dlItem.total),
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: successColor,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 6),
+                // Trailing Download control + drag handle
+                if (!selecting) ...[
+                  if (video.isYoutube)
+                    DownloadButton(video: video, size: 38)
+                  else if (video.isLocal)
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: successColor.withValues(alpha: 0.12),
+                        shape: BoxShape.circle,
+                      ),
+                      alignment: Alignment.center,
+                      child: const Icon(
+                        AppIcons.check,
+                        size: 17,
+                        color: successColor,
                       ),
                     ),
-                    const SizedBox(height: 5),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        if (!video.isYoutube)
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: video.source.color.withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(7),
-                            ),
-                            child: Text(
-                              '${video.source.emoji} ${video.source.label(arabic: copy.isArabic)}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: video.source.color,
-                              ),
-                            ),
-                          ),
-                        GestureDetector(
-                          onTap: selecting ? onToggleSelect : onTapCategory,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 7,
-                              vertical: 2,
-                            ),
-                            decoration: BoxDecoration(
-                              color: video.category.color
-                                  .withValues(alpha: 0.14),
-                              borderRadius: BorderRadius.circular(7),
-                            ),
-                            child: Text(
-                              '${video.category.emoji} ${video.category.label(arabic: copy.isArabic)}',
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w700,
-                                color: video.category.color,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
+                  if (showDrag)
+                    Padding(
+                      padding: const EdgeInsetsDirectional.only(start: 2),
+                      child: Icon(
+                        AppIcons.dragHandle,
+                        color: mutedInkOf(context).withValues(alpha: 0.45),
+                        size: 19,
+                      ),
                     ),
-                  ],
-                ),
-              ),
+                ],
+              ],
             ),
-            if (!selecting) ...[
-              if (video.isYoutube)
-                DownloadButton(video: video, size: 30)
-              else if (video.isLocal)
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6),
-                  child: Icon(AppIcons.check, size: 16, color: successColor),
-                ),
-              if (showDrag)
-                const Padding(
-                  padding: EdgeInsetsDirectional.only(end: 10),
-                  child: Icon(
-                    AppIcons.dragHandle,
-                    color: CupertinoColors.systemGrey2,
-                    size: 20,
-                  ),
-                )
-              else
-                const SizedBox(width: 8),
-            ] else
-              const SizedBox(width: 10),
+            if (video.isYoutube)
+              DownloadErrorNote(youtubeId: video.youtubeId),
           ],
         ),
       ),

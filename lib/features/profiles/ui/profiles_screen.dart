@@ -107,53 +107,53 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
     final nowLabel = copy.t('دلوقتي', 'Now');
 
     return Scaffold(
+      backgroundColor: pageBgOf(context),
       body: DecoratedBox(
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
             colors: dark
-                ? const [Color(0xFF14111D), Color(0xFF1D1829), Color(0xFF14111D)]
+                ? const [Color(0xFF141318), Color(0xFF17151D)]
                 : [
-                    const Color(0xFFFFFAF5),
                     Color.alphaBlend(
-                      brand.withValues(alpha: 0.06),
-                      const Color(0xFFFDF8FA),
+                      brand.withValues(alpha: 0.04),
+                      pageBgOf(context),
                     ),
-                    const Color(0xFFF5F3FC),
+                    pageBgOf(context),
                   ],
           ),
         ),
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // Soft ambient corner glows
+            // Whisper-soft ambient corner wash
             Positioned(
-              top: -90,
-              right: -70,
+              top: -100,
+              right: -80,
+              child: IgnorePointer(
+                child: Container(
+                  width: 220,
+                  height: 220,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: brand.withValues(alpha: dark ? 0.07 : 0.05),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: -110,
+              left: -90,
               child: IgnorePointer(
                 child: Container(
                   width: 240,
                   height: 240,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: brand.withValues(alpha: dark ? 0.14 : 0.10),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              bottom: -100,
-              left: -80,
-              child: IgnorePointer(
-                child: Container(
-                  width: 260,
-                  height: 260,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
                     color: const Color(
-                      0xFFFFB347,
-                    ).withValues(alpha: dark ? 0.09 : 0.11),
+                      0xFFE9B96E,
+                    ).withValues(alpha: dark ? 0.05 : 0.05),
                   ),
                 ),
               ),
@@ -214,13 +214,13 @@ class _ProfilesScreenState extends ConsumerState<ProfilesScreen> {
                                         ),
                                       ),
                                       const SizedBox(height: 10),
-                                      Text(
+                                        Text(
                                         copy.whoIsUsing,
                                         style: TextStyle(
-                                          fontSize: 30,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: -0.5,
-                                          height: 1.15,
+                                          fontSize: 26,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.3,
+                                          height: 1.2,
                                           color: inkOf(context),
                                         ),
                                       ),
@@ -519,12 +519,8 @@ class _KidProfileTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final dark = isDarkOf(context);
     final base = cardColorOf(context);
-    final topTint = Color.alphaBlend(
-      color.withValues(alpha: dark ? 0.28 : 0.16),
-      base,
-    );
-    final bottomTint = Color.alphaBlend(
-      color.withValues(alpha: dark ? 0.12 : 0.05),
+    final stageFill = Color.alphaBlend(
+      color.withValues(alpha: dark ? 0.16 : 0.11),
       base,
     );
 
@@ -532,107 +528,85 @@ class _KidProfileTile extends StatelessWidget {
       onTap: onTap,
       child: Container(
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [topTint, bottomTint],
-          ),
-          borderRadius: BorderRadius.circular(28),
+          color: base,
+          borderRadius: BorderRadius.circular(24),
           border: Border.all(
-            color: selected ? color : color.withValues(alpha: 0.28),
-            width: selected ? 2.2 : 1.3,
+            color: selected ? color.withValues(alpha: 0.65) : hairlineOf(context),
+            width: selected ? 1.6 : 1,
           ),
-          boxShadow: [
-            BoxShadow(
-              color: color.withValues(alpha: dark ? 0.22 : 0.18),
-              blurRadius: 24,
-              offset: const Offset(0, 12),
-            ),
-          ],
+          boxShadow: softShadowOf(context),
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(26),
+          borderRadius: BorderRadius.circular(23),
           child: Stack(
             children: [
-              // Soft decorative corner bubble
-              Positioned(
-                top: -28,
-                left: -22,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 96,
-                    height: 96,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: color.withValues(alpha: dark ? 0.16 : 0.12),
-                    ),
-                  ),
-                ),
-              ),
-
-              // Center character & name
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 34, 12, 14),
-                child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      FloatingMotion(
-                        delay: floatDelay,
-                        distance: 5,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // Upper soft pastel avatar stage
+                  Expanded(
+                    flex: 6,
+                    child: Container(
+                      color: stageFill,
+                      alignment: Alignment.center,
+                      padding: const EdgeInsets.only(top: 14),
+                      child: Hero(
+                        tag: avatarHeroTag(
+                          profile.id,
+                          childSlot: childSlot,
+                        ),
                         child: Container(
-                          padding: const EdgeInsets.all(4),
+                          padding: const EdgeInsets.all(3),
                           decoration: BoxDecoration(
                             shape: BoxShape.circle,
-                            color: Colors.white.withValues(
-                              alpha: dark ? 0.15 : 0.9,
-                            ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: color.withValues(alpha: 0.24),
-                                blurRadius: 16,
-                                offset: const Offset(0, 6),
-                              ),
-                            ],
+                            color: base,
                           ),
-                          child: Hero(
-                            tag: avatarHeroTag(
-                              profile.id,
-                              childSlot: childSlot,
-                            ),
-                            child: AvatarView(
-                              profile: profile,
-                              size: 76,
-                              color: color,
-                            ),
+                          child: AvatarView(
+                            profile: profile,
+                            size: 68,
+                            color: color,
                           ),
                         ),
                       ),
-                      const SizedBox(height: 12),
-                      Text(
-                        profile.name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w900,
-                          color: dark ? Colors.white : color,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: mutedInkOf(context),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                ),
+                  // Lower crisp info strip
+                  Expanded(
+                    flex: 4,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            profile.name,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w700,
+                              color: inkOf(context),
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                              color: mutedInkOf(context),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
 
               // Active "Now" pill
@@ -643,28 +617,34 @@ class _KidProfileTile extends StatelessWidget {
                   child: IgnorePointer(
                     child: Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
+                        horizontal: 8,
+                        vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: color,
+                        color: base.withValues(alpha: 0.92),
                         borderRadius: BorderRadius.circular(99),
+                        border: Border.all(
+                          color: color.withValues(alpha: 0.35),
+                        ),
                       ),
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(
-                            AppIcons.check,
-                            size: 13,
-                            color: Colors.white,
+                          Container(
+                            width: 6,
+                            height: 6,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
+                            ),
                           ),
-                          const SizedBox(width: 3),
+                          const SizedBox(width: 5),
                           Text(
                             activeLabel!,
-                            style: const TextStyle(
-                              color: Colors.white,
-                              fontWeight: FontWeight.w800,
-                              fontSize: 11.5,
+                            style: TextStyle(
+                              color: color,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 10.5,
                             ),
                           ),
                         ],
@@ -815,60 +795,25 @@ class _ParentHeroCard extends StatelessWidget {
     return Pressable(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: dark
-                ? [
-                    Color.alphaBlend(
-                      color.withValues(alpha: 0.24),
-                      cardColorOf(context),
-                    ),
-                    cardColorOf(context),
-                  ]
-                : [
-                    Colors.white,
-                    Color.alphaBlend(
-                      color.withValues(alpha: 0.08),
-                      Colors.white,
-                    ),
-                  ],
-          ),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(color: color.withValues(alpha: 0.26), width: 1.5),
-          boxShadow: [
-            BoxShadow(
-              color: color.withValues(alpha: dark ? 0.22 : 0.14),
-              blurRadius: 26,
-              offset: const Offset(0, 12),
-            ),
-          ],
+          color: cardColorOf(context),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: hairlineOf(context), width: 1),
+          boxShadow: softShadowOf(context),
         ),
         child: Row(
           children: [
-            // Mom Avatar with soft ring
+            // Mom Avatar with subtle ring
             Container(
-              padding: const EdgeInsets.all(4),
+              padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    color.withValues(alpha: 0.35),
-                    color.withValues(alpha: 0.10),
-                  ],
-                ),
+                color: color.withValues(alpha: dark ? 0.18 : 0.10),
               ),
-              child: FloatingMotion(
-                delay: const Duration(milliseconds: 600),
-                distance: 4,
-                child: Hero(
-                  tag: avatarHeroTag(profile.id),
-                  child: AvatarView(profile: profile, size: 70, color: color),
-                ),
+              child: Hero(
+                tag: avatarHeroTag(profile.id),
+                child: AvatarView(profile: profile, size: 64, color: color),
               ),
             ),
             const SizedBox(width: 14),
@@ -883,8 +828,8 @@ class _ParentHeroCard extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w900,
+                      fontSize: 20,
+                      fontWeight: FontWeight.w700,
                       color: dark ? Colors.white : inkOf(context),
                     ),
                   ),

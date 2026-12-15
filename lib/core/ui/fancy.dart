@@ -8,33 +8,43 @@ import 'app_icons.dart';
 import 'motion.dart';
 
 const momGradient = feminineGradient;
-const kidGradient = [kidColor, Color(0xFFFFA47A)];
-const aiGradient = [feminineAccent, Color(0xFF4FACFE)];
+const kidGradient = [kidColor, Color(0xFFF0A694)];
+const aiGradient = [feminineAccent, Color(0xFF7CA9D8)];
 
 /// Soft two-stop gradient from any accent (kid pink/blue, brand, …).
 List<Color> gradientFor(Color accent, {bool dark = false}) {
-  final soft = Color.lerp(accent, Colors.white, dark ? 0.22 : 0.28) ?? accent;
+  final soft = Color.lerp(accent, Colors.white, dark ? 0.16 : 0.22) ?? accent;
   return [accent, soft];
 }
 
-/// Soft card fill with a darker matching color for its text.
+/// Direction B tactile pastel card fill with matching warm ink accent.
 class Pastel {
   const Pastel(this.fill, this.accent);
 
   final Color fill;
   final Color accent;
 
-  static const lilac = Pastel(Color(0xFFEDE7FB), Color(0xFF5B48A8));
-  static const mint = Pastel(Color(0xFFDDF4E8), Color(0xFF1E7F52));
-  static const peach = Pastel(Color(0xFFFFE5D6), Color(0xFFC2532A));
-  static const butter = Pastel(Color(0xFFFFF1C2), Color(0xFF9A6E00));
-  static const sky = Pastel(Color(0xFFDDEBFF), Color(0xFF2A62C4));
-  static const blush = Pastel(Color(0xFFFFE1EA), Color(0xFFC93D6B));
+  static const lilac = Pastel(Color(0xFFE6DFFA), Color(0xFF4D3C82));
+  static const mint = Pastel(Color(0xFFCBEAD9), Color(0xFF1E5C3E));
+  static const peach = Pastel(Color(0xFFFAD6BD), Color(0xFF8B421D));
+  static const butter = Pastel(Color(0xFFFDE89E), Color(0xFF7A5708));
+  static const sky = Pastel(Color(0xFFC7E3FA), Color(0xFF1D5687));
+  static const blush = Pastel(Color(0xFFF9C8C0), Color(0xFF8E342A));
+
+  /// Matching tactile border color for this pastel surface.
+  Color borderOf({bool dark = false}) => dark
+      ? accent.withValues(alpha: 0.42)
+      : Color.lerp(fill, accent, 0.34)!;
+
+  /// Matching tactile 3D bottom-ledge color for this pastel surface.
+  Color rimOf({bool dark = false}) => dark
+      ? Color.lerp(const Color(0xFF121016), accent, 0.25)!
+      : Color.lerp(fill, accent, 0.48)!;
 
   /// Soft banner tinted from a live accent (kid pink/blue or persona brand).
   factory Pastel.fromAccent(Color accent) {
-    final fill = Color.alphaBlend(accent.withValues(alpha: 0.16), const Color(0xFFFFFFFF));
-    final text = Color.lerp(accent, const Color(0xFF1F1B24), 0.22) ?? accent;
+    final fill = Color.alphaBlend(accent.withValues(alpha: 0.16), const Color(0xFFFCF8F0));
+    final text = Color.lerp(accent, const Color(0xFF2D2620), 0.32) ?? accent;
     return Pastel(fill, text);
   }
 
@@ -44,7 +54,7 @@ class Pastel {
     final base = cardColorOf(context);
     return Pastel(
       Color.alphaBlend(accent.withValues(alpha: 0.22), base),
-      Color.lerp(accent, Colors.white, 0.38) ?? accent,
+      Color.lerp(accent, Colors.white, 0.48) ?? accent,
     );
   }
 }
@@ -77,61 +87,40 @@ class BentoCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final tone = pastel.resolve(context);
     final dark = isDarkOf(context);
-    final endFill = Color.lerp(
-      tone.fill,
-      dark ? Colors.black : Colors.white,
-      dark ? 0.12 : 0.36,
-    )!;
-    final border = dark
-        ? tone.accent.withValues(alpha: 0.28)
-        : Colors.white.withValues(alpha: 0.82);
     return Pressable(
       onTap: onTap,
       child: Container(
         height: height,
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [tone.fill, endFill],
-          ),
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(color: border, width: 1.4),
-          boxShadow: [
-            BoxShadow(
-              color: tone.accent.withValues(alpha: dark ? 0.22 : 0.13),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-          ],
+        decoration: tactileDecoration(
+          fill: tone.fill,
+          border: tone.borderOf(dark: dark),
+          rim: tone.rimOf(dark: dark),
+          radius: 20,
+          borderWidth: 1.5,
+          rimHeight: 3.5,
+          dark: dark,
         ),
         child: Stack(
           children: [
             PositionedDirectional(
-              end: -18,
-              bottom: -18,
+              end: -14,
+              bottom: -14,
               child: IgnorePointer(
                 child: Container(
-                  width: emojiSize * 1.45,
-                  height: emojiSize * 1.45,
+                  width: emojiSize * 1.35,
+                  height: emojiSize * 1.35,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: tone.accent.withValues(alpha: dark ? 0.14 : 0.08),
+                    color: tone.accent.withValues(alpha: dark ? 0.10 : 0.06),
                   ),
                 ),
               ),
             ),
             PositionedDirectional(
-              end: -6,
-              bottom: -6,
-              child: Transform.rotate(
-                angle: -0.16,
-                child: FloatingMotion(
-                  distance: 3,
-                  child: EmojiIcon(emoji, size: emojiSize),
-                ),
-              ),
+              end: 6,
+              bottom: 6,
+              child: EmojiIcon(emoji, size: emojiSize * 0.82),
             ),
             Padding(
               padding: const EdgeInsets.all(16),
@@ -146,23 +135,26 @@ class BentoCard extends StatelessWidget {
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 18,
-                            height: 1.2,
-                            fontWeight: FontWeight.w800,
-                            color: tone.accent,
+                            fontSize: 17,
+                            height: 1.25,
+                            fontWeight: FontWeight.w700,
+                            color: inkOf(context),
                             letterSpacing: -0.2,
                           ),
                         ),
                       ),
                       if (badge != null)
                         Container(
-                          constraints: const BoxConstraints(minWidth: 28),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: BoxDecoration(color: tone.accent, borderRadius: BorderRadius.circular(14)),
+                          constraints: const BoxConstraints(minWidth: 26),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: tone.accent.withValues(alpha: dark ? 0.28 : 0.14),
+                            borderRadius: BorderRadius.circular(12),
+                          ),
                           alignment: Alignment.center,
                           child: Text(
                             badge!,
-                            style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w800),
+                            style: TextStyle(color: tone.accent, fontSize: 12, fontWeight: FontWeight.w700),
                           ),
                         ),
                     ],
@@ -170,16 +162,16 @@ class BentoCard extends StatelessWidget {
                   if (subtitle != null) ...[
                     const SizedBox(height: 4),
                     Padding(
-                      padding: EdgeInsetsDirectional.only(end: emojiSize * 0.6),
+                      padding: EdgeInsetsDirectional.only(end: emojiSize * 0.65),
                       child: Text(
                         subtitle!,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 13,
-                          height: 1.3,
+                          height: 1.35,
                           fontWeight: FontWeight.w500,
-                          color: tone.accent.withValues(alpha: 0.9),
+                          color: mutedInkOf(context),
                         ),
                       ),
                     ),
@@ -222,13 +214,9 @@ class GlowButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     final fill = colors?.first ?? brandOf(context);
     final isNeutral = fill == Colors.white || fill == cardColorOf(context);
-    final gradientColors = isNeutral
-        ? null
-        : (colors != null && colors!.length >= 2)
-        ? colors!
-        : [fill, Color.lerp(fill, Colors.white, 0.16)!];
     final enabled = onTap != null && !loading;
     return Pressable(
       onTap: enabled ? onTap : null,
@@ -237,45 +225,38 @@ class GlowButton extends StatelessWidget {
         opacity: onTap == null ? 0.45 : 1,
         child: Container(
           height: height,
-          decoration: BoxDecoration(
-            color: isNeutral ? fill : null,
-            gradient: gradientColors == null
-                ? null
-                : LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: gradientColors,
-                  ),
-            borderRadius: BorderRadius.circular(height / 2),
-            border: isNeutral
-                ? Border.all(color: hairlineOf(context))
-                : Border.all(
-                    color: Colors.white.withValues(alpha: 0.22),
-                    width: 1,
-                  ),
-            boxShadow: isNeutral || onTap == null
-                ? null
-                : [
-                    BoxShadow(
-                      color: fill.withValues(alpha: 0.34),
-                      blurRadius: 20,
-                      offset: const Offset(0, 8),
-                    ),
-                  ],
-          ),
+          decoration: isNeutral
+              ? tactileDecoration(
+                  fill: fill,
+                  border: hairlineOf(context),
+                  rim: dark ? const Color(0xFF0E0C10) : tactileRim,
+                  radius: 18,
+                  borderWidth: 1.5,
+                  rimHeight: 3.5,
+                  dark: dark,
+                )
+              : tactileDecoration(
+                  fill: fill,
+                  border: Color.lerp(fill, Colors.black, 0.14)!,
+                  rim: Color.lerp(fill, Colors.black, 0.28)!,
+                  radius: 18,
+                  borderWidth: 1.5,
+                  rimHeight: 3.5,
+                  dark: dark,
+                ),
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (loading)
                 CupertinoActivityIndicator(color: foreground)
               else if (icon != null)
-                Icon(icon, color: foreground, size: 22)
+                Icon(icon, color: foreground, size: 20)
               else if (emoji != null)
-                EmojiIcon(emoji!, size: 20),
+                EmojiIcon(emoji!, size: 19),
               if (loading || icon != null || emoji != null) const SizedBox(width: 8),
               Text(
                 label,
-                style: TextStyle(color: foreground, fontSize: 17, fontWeight: FontWeight.w700),
+                style: TextStyle(color: foreground, fontSize: 16, fontWeight: FontWeight.w700),
               ),
             ],
           ),
@@ -310,10 +291,16 @@ class CircleIconButton extends StatelessWidget {
           decoration: BoxDecoration(
             color: cardColorOf(context),
             shape: BoxShape.circle,
-            boxShadow: softShadowOf(context),
-            border: isDarkOf(context) ? Border.all(color: hairlineOf(context)) : null,
+            border: Border.all(color: hairlineOf(context), width: 1.4),
+            boxShadow: [
+              BoxShadow(
+                color: isDarkOf(context) ? const Color(0xFF0E0C10) : tactileRim,
+                blurRadius: 0,
+                offset: const Offset(0, 2.5),
+              ),
+            ],
           ),
-          child: Icon(icon, color: iconColor, size: 22),
+          child: Icon(icon, color: iconColor, size: 20),
         ),
       ),
     );
@@ -350,11 +337,11 @@ class ScreenHeader extends StatelessWidget {
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
-            fontSize: emoji == null ? 30 : 26,
-            height: 1.15,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -0.5,
-            color: emoji == null ? inkOf(context) : tone.accent,
+            fontSize: emoji == null ? 26 : 22,
+            height: 1.2,
+            fontWeight: FontWeight.w700,
+            letterSpacing: -0.3,
+            color: inkOf(context),
           ),
         ),
         if (subtitle != null) ...[
@@ -364,10 +351,10 @@ class ScreenHeader extends StatelessWidget {
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
-              fontSize: 14,
-              height: 1.35,
+              fontSize: 13.5,
+              height: 1.4,
               fontWeight: FontWeight.w500,
-              color: emoji == null ? mutedInkOf(context) : tone.accent.withValues(alpha: 0.9),
+              color: mutedInkOf(context),
             ),
           ),
         ],
@@ -397,77 +384,40 @@ class ScreenHeader extends StatelessWidget {
           else
             EntranceAnimation(
               child: Container(
-                constraints: const BoxConstraints(minHeight: 114),
+                constraints: const BoxConstraints(minHeight: 88),
                 clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    colors: [
-                      tone.fill,
-                      Color.lerp(
-                        tone.fill,
-                        isDarkOf(context) ? Colors.black : Colors.white,
-                        isDarkOf(context) ? 0.12 : 0.35,
-                      )!,
+                decoration: tactileDecoration(
+                  fill: tone.fill,
+                  border: tone.borderOf(dark: isDarkOf(context)),
+                  rim: tone.rimOf(dark: isDarkOf(context)),
+                  radius: 20,
+                  borderWidth: 1.5,
+                  rimHeight: 3.5,
+                  dark: isDarkOf(context),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 14,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(child: texts),
+                      const SizedBox(width: 12),
+                      Container(
+                        width: 56,
+                        height: 56,
+                        decoration: BoxDecoration(
+                          color: cardColorOf(context).withValues(
+                            alpha: isDarkOf(context) ? 0.5 : 0.85,
+                          ),
+                          borderRadius: BorderRadius.circular(18),
+                        ),
+                        alignment: Alignment.center,
+                        child: EmojiIcon(emoji!, size: 32),
+                      ),
                     ],
                   ),
-                  borderRadius: BorderRadius.circular(28),
-                  border: Border.all(
-                    color: isDarkOf(context)
-                        ? tone.accent.withValues(alpha: 0.28)
-                        : Colors.white.withValues(alpha: 0.85),
-                    width: 1.5,
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: tone.accent.withValues(
-                        alpha: isDarkOf(context) ? 0.22 : 0.12,
-                      ),
-                      blurRadius: 22,
-                      offset: const Offset(0, 10),
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  children: [
-                    PositionedDirectional(
-                      end: -22,
-                      bottom: -22,
-                      child: IgnorePointer(
-                        child: Container(
-                          width: 120,
-                          height: 120,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: tone.accent.withValues(
-                              alpha: isDarkOf(context) ? 0.14 : 0.08,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                    PositionedDirectional(
-                      end: -8,
-                      bottom: -10,
-                      child: Transform.rotate(
-                        angle: -0.16,
-                        child: FloatingMotion(
-                          distance: 3,
-                          child: EmojiIcon(emoji!, size: 84),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsetsDirectional.fromSTEB(
-                        18,
-                        18,
-                        96,
-                        18,
-                      ),
-                      child: texts,
-                    ),
-                  ],
                 ),
               ),
             ),
@@ -770,12 +720,23 @@ class PillChip extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: minTapSize),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: selected ? chipColor : chipColorOf(context),
+          color: selected ? chipColor : cardColorOf(context),
           borderRadius: BorderRadius.circular(minTapSize / 2),
-          border: Border.all(color: selected ? chipColor : hairlineOf(context)),
-          boxShadow: selected
-              ? [BoxShadow(color: chipColor.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 4))]
-              : null,
+          border: Border.all(
+            color: selected
+                ? Color.lerp(chipColor, Colors.black, 0.14)!
+                : hairlineOf(context),
+            width: 1.4,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: selected
+                  ? Color.lerp(chipColor, Colors.black, 0.28)!
+                  : (isDarkOf(context) ? const Color(0xFF0E0C10) : tactileRim),
+              blurRadius: 0,
+              offset: const Offset(0, 2.5),
+            ),
+          ],
         ),
         // A Row instead of Container.alignment: alignment makes the chip as
         // wide as its parent inside a Wrap.

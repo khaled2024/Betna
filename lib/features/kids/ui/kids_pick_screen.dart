@@ -15,7 +15,6 @@ import '../../profiles/logic/profiles_provider.dart';
 import '../../profiles/ui/avatar_view.dart';
 import '../../lunch_box/logic/lunch_days.dart';
 import '../../lunch_box/ui/lunch_child_screen.dart';
-import '../../lunch_box/ui/lunch_pack_art.dart';
 import '../../settings/logic/app_language_provider.dart';
 import '../bedtime/logic/bedtime_gate.dart';
 import '../bedtime/ui/bedtime_story_screen.dart';
@@ -235,13 +234,23 @@ class KidsPickScreen extends ConsumerWidget {
     );
     final activities = <_Activity>[
       _Activity(
+        emoji: '🥪',
+        title: lunchTitle,
+        subtitle: todayFoods.isEmpty
+            ? lunchEmpty
+            : copy.t('${todayFoods.length} أصناف', '${todayFoods.length} items'),
+        wash: const Color(0xFFFDE89E),
+        ink: const Color(0xFF7A5708),
+        onTap: () => _openLunch(context, ref),
+      ),
+      _Activity(
         emoji: '🎬',
         title: copy.kidsPickVideos,
         subtitle: hasVideos
             ? copy.kidsPickVideosReady(videoCount)
             : copy.kidsPickVideosEmpty,
-        wash: const Color(0xFFFFD6E6),
-        ink: const Color(0xFFD63B78),
+        wash: const Color(0xFFF9C8C0),
+        ink: const Color(0xFF8E342A),
         dimmed: !hasVideos,
         onTap: () => _openVideos(context, ref),
       ),
@@ -250,44 +259,24 @@ class KidsPickScreen extends ConsumerWidget {
           emoji: '🧩',
           title: copy.kidsPickGames,
           subtitle: copy.kidsPickGamesReady,
-          wash: const Color(0xFFE4DEFF),
-          ink: const Color(0xFF6554C8),
+          wash: const Color(0xFFCBEAD9),
+          ink: const Color(0xFF1E5C3E),
           onTap: () => _openGames(context, ref),
         ),
       _Activity(
-        emoji: '🌙',
-        title: copy.t('وقت النوم', 'Bedtime'),
-        subtitle: copy.t(
-          'قفل الفيديوهات والألعاب',
-          'Locks videos & games',
-        ),
-        wash: const Color(0xFFD9D4F5),
-        ink: const Color(0xFF3F3A7A),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          Navigator.push(
-            context,
-            softGameRoute(builder: (_) => const BedtimeStoryScreen()),
-          );
-        },
-      ),
-      _Activity(
         emoji: '🎨',
-        title: copy.t('لون قصصي', 'Color stories'),
+        title: copy.t('لون قصصي', 'Coloring'),
         subtitle: copy.t('براية وألوان', 'Crayons & colors'),
-        wash: const Color(0xFFFFE7B8),
-        ink: const Color(0xFFE08A12),
+        wash: const Color(0xFFFAD6BD),
+        ink: const Color(0xFF8B421D),
         onTap: () => _openColoring(context),
       ),
       _Activity(
         emoji: '💧',
-        title: copy.t('تعلّم الوضوء', 'Learn Wudu'),
-        subtitle: copy.t(
-          'خطوة بخطوة بالصوت واكسب نجمة',
-          'Step-by-step with voice & stars',
-        ),
-        wash: const Color(0xFFD8F3FF),
-        ink: const Color(0xFF0284C7),
+        title: copy.t('الوضوء', 'Wudu'),
+        subtitle: copy.t('خطوة بخطوة', 'Step-by-step'),
+        wash: const Color(0xFFC7E3FA),
+        ink: const Color(0xFF1D5687),
         onTap: () {
           HapticFeedback.selectionClick();
           Navigator.push(context, wuduScreenRoute());
@@ -295,13 +284,10 @@ class KidsPickScreen extends ConsumerWidget {
       ),
       _Activity(
         emoji: '🤲',
-        title: copy.t('أذكار وأدعية', 'Daily Duas'),
-        subtitle: copy.t(
-          'اسمع وردد واكسب أكل لصاحبك',
-          'Listen & earn pet treats',
-        ),
-        wash: const Color(0xFFD8F5EA),
-        ink: const Color(0xFF1F7A54),
+        title: copy.t('الأذكار', 'Duas'),
+        subtitle: copy.t('اسمع وردد', 'Listen & earn'),
+        wash: const Color(0xFFF7ECE1),
+        ink: const Color(0xFF6B4E33),
         onTap: () {
           HapticFeedback.selectionClick();
           Navigator.push(context, duasScreenRoute());
@@ -309,10 +295,10 @@ class KidsPickScreen extends ConsumerWidget {
       ),
       _Activity(
         emoji: '☀️',
-        title: copy.t('روتين الصباح', 'Morning Routine'),
-        subtitle: copy.t('خلّص مهامك واكسب نجوم!', 'Finish jobs & win stars!'),
-        wash: const Color(0xFFFFF2C6),
-        ink: const Color(0xFFC27800),
+        title: copy.t('الصباح', 'Morning'),
+        subtitle: copy.t('روتين الصباح', 'Morning jobs'),
+        wash: const Color(0xFFFDE89E),
+        ink: const Color(0xFF7A5708),
         onTap: () {
           HapticFeedback.selectionClick();
           Navigator.push(
@@ -322,11 +308,25 @@ class KidsPickScreen extends ConsumerWidget {
         },
       ),
       _Activity(
+        emoji: '🌙',
+        title: copy.t('وقت النوم', 'Bedtime'),
+        subtitle: copy.t('حكاية النوم', 'Bedtime calm'),
+        wash: const Color(0xFFE6DFFA),
+        ink: const Color(0xFF4D3C82),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          Navigator.push(
+            context,
+            softGameRoute(builder: (_) => const BedtimeStoryScreen()),
+          );
+        },
+      ),
+      _Activity(
         emoji: '📖',
-        title: copy.t('قصتي السحرية', 'My Hero Story'),
-        subtitle: copy.t('أنا بطل القصة!', 'I’m the story hero!'),
-        wash: const Color(0xFFE3F4FF),
-        ink: const Color(0xFF2074B8),
+        title: copy.t('قصتي', 'My Story'),
+        subtitle: copy.t('أنا بطل القصة', 'Hero story'),
+        wash: const Color(0xFFC7E3FA),
+        ink: const Color(0xFF1D5687),
         onTap: () {
           HapticFeedback.selectionClick();
           Navigator.push(context, kidHeroStoryRoute());
@@ -334,10 +334,10 @@ class KidsPickScreen extends ConsumerWidget {
       ),
       _Activity(
         emoji: '📸',
-        title: copy.t('مستكشف الكاميرا', 'Camera Hunt'),
-        subtitle: copy.t('صوّر واكسب نجوم!', 'Snap & win stars!'),
-        wash: const Color(0xFFDCF8E8),
-        ink: const Color(0xFF1F8750),
+        title: copy.t('الكاميرا', 'Hunt'),
+        subtitle: copy.t('مستكشف الكاميرا', 'Snap & win'),
+        wash: const Color(0xFFCBEAD9),
+        ink: const Color(0xFF1E5C3E),
         onTap: () {
           HapticFeedback.selectionClick();
           Navigator.push(context, scavengerGameRoute());
@@ -345,150 +345,92 @@ class KidsPickScreen extends ConsumerWidget {
       ),
     ];
 
-    final dark = isDarkOf(context);
     return _PinOnExit(
       builder: (leave) => Scaffold(
-        body: DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: dark
-                  ? const [
-                      Color(0xFF12101A),
-                      Color(0xFF181427),
-                      Color(0xFF12101A),
-                    ]
-                  : const [
-                      Color(0xFFF4FAFF),
-                      Color(0xFFE7F3FF),
-                      Color(0xFFF8FBFF),
-                    ],
-            ),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned(
-                top: -80,
-                left: -60,
-                child: _Blob(
-                  color: accent.withValues(alpha: dark ? 0.14 : 0.16),
-                  size: 230,
-                ),
-              ),
-              Positioned(
-                top: 180,
-                right: -70,
-                child: _Blob(
-                  color: dark
-                      ? const Color(0x22FF7EB3)
-                      : const Color(0x66FFD0E2),
-                  size: 190,
-                ),
-              ),
-              SafeArea(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final wide = constraints.maxWidth >= 600;
-                      return SingleChildScrollView(
-                        child: Center(
-                          child: ConstrainedBox(
-                            constraints: BoxConstraints(
-                              maxWidth: 840,
-                              minHeight: constraints.maxHeight,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                EntranceAnimation(
-                                  child: _PickHeader(
-                                    accent: accent,
-                                    title: copy.kidCornerTitle(kid.name),
-                                    subtitle: copy.kidsPickSubtitle,
-                                    backLabel: copy.g('ارجعي', 'ارجع', 'Back'),
-                                    switchLabel: otherKid == null
-                                        ? null
-                                        : copy.t(
-                                            'بدّل إلى ${otherKid.name}',
-                                            'Switch to ${otherKid.name}',
-                                          ),
-                                    kid: kid,
-                                    otherKid: otherKid,
-                                    onBack: leave,
-                                    onSwitchKid: otherKid == null
-                                        ? null
-                                        : () => _switchKid(context, ref),
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                                // Live Virtual Pet & Stars Hero Banner
-                                EntranceAnimation(
-                                  index: 1,
-                                  child: _BuddyHeroBanner(
-                                    pet: pet,
-                                    starsToday: starsToday,
-                                    arabic: copy.isArabic,
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      Navigator.push(context, petScreenRoute());
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                EntranceAnimation(
-                                  index: 2,
-                                  child: _LunchCard(
-                                    title: lunchTitle,
-                                    empty: lunchEmpty,
-                                    foods: todayFoods,
-                                    arabic: copy.isArabic,
-                                    countLabel: copy.t(
-                                      '${todayFoods.length} أصناف',
-                                      '${todayFoods.length} items',
+        backgroundColor: pageBgOf(context),
+        body: SafeArea(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 10, 18, 20),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final wide = constraints.maxWidth >= 600;
+                return SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: 840,
+                        minHeight: constraints.maxHeight,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          EntranceAnimation(
+                            child: _PickHeader(
+                              accent: accent,
+                              title: copy.kidCornerTitle(kid.name),
+                              subtitle: copy.kidsPickSubtitle,
+                              backLabel: copy.g('ارجعي', 'ارجع', 'Back'),
+                              switchLabel: otherKid == null
+                                  ? null
+                                  : copy.t(
+                                      'بدّل إلى ${otherKid.name}',
+                                      'Switch to ${otherKid.name}',
                                     ),
-                                    ctaLabel: todayFoods.isEmpty
-                                        ? copy.t('حضّرها ✨', 'Pack it ✨')
-                                        : copy.t('افتح العلبة', 'Open box'),
-                                    onTap: () => _openLunch(context, ref),
-                                  ),
-                                ),
-                                const SizedBox(height: 12),
-                                // Public Showcase: Kid's Fridge Gallery right on Kids Home!
-                                EntranceAnimation(
-                                  index: 3,
-                                  child: _FridgeArtBanner(
-                                    kidName: kid.name,
-                                    arts: fridgeArts,
-                                    dir: fridgeDir,
-                                    arabic: copy.isArabic,
-                                    onTap: () {
-                                      HapticFeedback.selectionClick();
-                                      Navigator.push(
-                                        context,
-                                        kidArtGalleryRoute(fromKids: true),
-                                      );
-                                    },
-                                  ),
-                                ),
-                                const SizedBox(height: 14),
-                                wide
-                                    ? _WideActivities(activities: activities)
-                                    : _StackedActivities(
-                                        activities: activities,
-                                      ),
-                              ],
+                              kid: kid,
+                              otherKid: otherKid,
+                              onBack: leave,
+                              onSwitchKid: otherKid == null
+                                  ? null
+                                  : () => _switchKid(context, ref),
                             ),
                           ),
-                        ),
-                      );
-                    },
+                          const SizedBox(height: 16),
+                          // Big Sky-Blue Tactile Virtual Pet Hero Card (Direction B)
+                          EntranceAnimation(
+                            index: 1,
+                            child: _BuddyHeroBanner(
+                              pet: pet,
+                              starsToday: starsToday,
+                              arabic: copy.isArabic,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                Navigator.push(context, petScreenRoute());
+                              },
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                          // 3-Column Tactile Pastel Play Grid (Direction B)
+                          _ActivityGrid(
+                            activities: activities,
+                            startIndex: 2,
+                            columns: wide ? 4 : 3,
+                            tileHeight: wide ? 142 : 118,
+                          ),
+                          const SizedBox(height: 16),
+                          EntranceAnimation(
+                            index: 4,
+                            child: _FridgeArtBanner(
+                              kidName: kid.name,
+                              arts: fridgeArts,
+                              dir: fridgeDir,
+                              arabic: copy.isArabic,
+                              onTap: () {
+                                HapticFeedback.selectionClick();
+                                Navigator.push(
+                                  context,
+                                  kidArtGalleryRoute(fromKids: true),
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
-                ),
-              ),
-            ],
+                );
+              },
+            ),
           ),
         ),
       ),
@@ -534,7 +476,7 @@ class _PinOnExitState extends ConsumerState<_PinOnExit> {
 }
 
 const _cardShadow = [
-  BoxShadow(color: Color(0x14243047), blurRadius: 22, offset: Offset(0, 10)),
+  BoxShadow(color: Color(0x0A242329), blurRadius: 14, offset: Offset(0, 4)),
 ];
 
 class _Activity {
@@ -555,24 +497,6 @@ class _Activity {
   final Color ink;
   final VoidCallback onTap;
   final bool dimmed;
-}
-
-class _Blob extends StatelessWidget {
-  const _Blob({required this.color, required this.size});
-
-  final Color color;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-      ),
-    );
-  }
 }
 
 class _PickHeader extends StatelessWidget {
@@ -723,271 +647,16 @@ class _PickHeader extends StatelessWidget {
   }
 }
 
-class _LunchCard extends StatelessWidget {
-  const _LunchCard({
-    required this.title,
-    required this.empty,
-    required this.foods,
-    required this.arabic,
-    required this.countLabel,
-    required this.ctaLabel,
-    required this.onTap,
-  });
-
-  final String title;
-  final String empty;
-  final List<PackFood> foods;
-  final bool arabic;
-  final String countLabel;
-  final String ctaLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final hasFood = foods.isNotEmpty;
-    final dark = isDarkOf(context);
-    return Pressable(
-      onTap: onTap,
-      child: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: dark
-                ? const [Color(0xFF282028), Color(0xFF1E1924)]
-                : const [Color(0xFFFFFBF5), Color(0xFFFFF2E2)],
-          ),
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(
-            color: const Color(0xFFE08A12).withValues(alpha: dark ? 0.35 : 0.25),
-            width: 1.5,
-          ),
-          boxShadow: dark ? softShadowOf(context) : _cardShadow,
-        ),
-        padding: const EdgeInsets.fromLTRB(14, 14, 12, 14),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(
-              children: [
-                Container(
-                  width: 52,
-                  height: 52,
-                  decoration: BoxDecoration(
-                    gradient: const LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xFFFFB74D), Color(0xFFE07A22)],
-                    ),
-                    borderRadius: BorderRadius.circular(18),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x2EE07A22),
-                        blurRadius: 12,
-                        offset: Offset(0, 5),
-                      ),
-                    ],
-                  ),
-                  alignment: Alignment.center,
-                  child: const Text('🥪', style: TextStyle(fontSize: 28)),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Flexible(
-                            child: Text(
-                              title,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                color: inkOf(context),
-                                fontSize: 17,
-                                fontWeight: FontWeight.w900,
-                              ),
-                            ),
-                          ),
-                          if (hasFood) ...[
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 3,
-                              ),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE07A22)
-                                    .withValues(alpha: dark ? 0.24 : 0.14),
-                                borderRadius: BorderRadius.circular(99),
-                              ),
-                              child: Text(
-                                countLabel,
-                                style: TextStyle(
-                                  color: dark
-                                      ? const Color(0xFFFFB74D)
-                                      : const Color(0xFFB5540E),
-                                  fontSize: 11.5,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        hasFood ? ctaLabel : empty,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: mutedInkOf(context),
-                          fontSize: 13,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 6),
-                const _EnterMark(color: Color(0xFFE07A22)),
-              ],
-            ),
-            if (hasFood) ...[
-              const SizedBox(height: 12),
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final food in foods)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: food.corner.well(dark),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(
-                          color: food.corner
-                              .ink(dark)
-                              .withValues(alpha: 0.24),
-                        ),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          CustomPaint(
-                            size: const Size(18, 18),
-                            painter: PackIconPainter(
-                              food,
-                              stamp: FoodArt.stamp,
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          Text(
-                            food.title(arabic),
-                            style: TextStyle(
-                              color: inkOf(context),
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _StackedActivities extends StatelessWidget {
-  const _StackedActivities({required this.activities});
-
-  final List<_Activity> activities;
-
-  @override
-  Widget build(BuildContext context) {
-    final featured = activities.first;
-    final rest = activities.skip(1).toList();
-    return Column(
-      children: [
-        EntranceAnimation(
-          index: 2,
-          child: _FeaturedCard(activity: featured, float: true),
-        ),
-        if (rest.isEmpty) const SizedBox.shrink() else ...[
-          const SizedBox(height: 12),
-          if (rest.length == 1)
-            EntranceAnimation(
-              index: 3,
-              child: _FeaturedCard(activity: rest.first),
-            )
-          else if (rest.length == 2)
-            SizedBox(
-              height: 176,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Expanded(
-                    child: EntranceAnimation(
-                      index: 3,
-                      child: _TileCard(activity: rest[0]),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: EntranceAnimation(
-                      index: 4,
-                      child: _TileCard(activity: rest[1]),
-                    ),
-                  ),
-                ],
-              ),
-            )
-          else
-            _ActivityGrid(activities: rest, startIndex: 3),
-        ],
-      ],
-    );
-  }
-}
-
-class _WideActivities extends StatelessWidget {
-  const _WideActivities({required this.activities});
-
-  final List<_Activity> activities;
-
-  @override
-  Widget build(BuildContext context) {
-    return _ActivityGrid(
-      activities: activities,
-      startIndex: 2,
-      roomy: true,
-      columns: activities.length <= 4 ? activities.length : 3,
-      tileHeight: 228,
-    );
-  }
-}
-
 class _ActivityGrid extends StatelessWidget {
   const _ActivityGrid({
     required this.activities,
     required this.startIndex,
-    this.roomy = false,
     this.columns = 2,
     this.tileHeight = 176,
   });
 
   final List<_Activity> activities;
   final int startIndex;
-  final bool roomy;
   final int columns;
   final double tileHeight;
 
@@ -1008,7 +677,7 @@ class _ActivityGrid extends StatelessWidget {
                 height: tileHeight,
                 child: EntranceAnimation(
                   index: startIndex + i,
-                  child: _TileCard(activity: activities[i], roomy: roomy),
+                  child: _TileCard(activity: activities[i]),
                 ),
               ),
           ],
@@ -1018,124 +687,23 @@ class _ActivityGrid extends StatelessWidget {
   }
 }
 
-class _FeaturedCard extends StatelessWidget {
-  const _FeaturedCard({required this.activity, this.float = false});
-
-  final _Activity activity;
-  final bool float;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = isDarkOf(context);
-    final icon = _EmojiPlate(emoji: activity.emoji, size: 76);
-    final softEnd = Color.lerp(activity.wash, Colors.white, 0.42)!;
-    final darkStart = Color.lerp(const Color(0xFF1F1A2B), activity.ink, 0.24)!;
-    const darkEnd = Color(0xFF1A1624);
-    return Pressable(
-      onTap: activity.onTap,
-      child: Opacity(
-        opacity: activity.dimmed ? 0.62 : 1,
-        child: Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: dark ? [darkStart, darkEnd] : [activity.wash, softEnd],
-            ),
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(
-              color: dark
-                  ? activity.ink.withValues(alpha: 0.34)
-                  : Colors.white.withValues(alpha: 0.85),
-              width: 1.5,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: dark
-                    ? const Color(0x44000000)
-                    : activity.ink.withValues(alpha: 0.16),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-            ],
-          ),
-          child: Stack(
-            children: [
-              PositionedDirectional(
-                end: -24,
-                top: -24,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 110,
-                    height: 110,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: activity.ink.withValues(alpha: dark ? 0.16 : 0.08),
-                    ),
-                  ),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(16),
-                child: Row(
-                  children: [
-                    float ? FloatingMotion(distance: 4, child: icon) : icon,
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            activity.title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: inkOf(context),
-                              fontSize: 23,
-                              fontWeight: FontWeight.w900,
-                              height: 1.15,
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          Text(
-                            activity.subtitle,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: mutedInkOf(context),
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    _EnterMark(color: activity.ink),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
 class _TileCard extends StatelessWidget {
-  const _TileCard({required this.activity, this.roomy = false});
+  const _TileCard({required this.activity});
 
   final _Activity activity;
-  final bool roomy;
 
   @override
   Widget build(BuildContext context) {
     final dark = isDarkOf(context);
-    final softEnd = Color.lerp(activity.wash, Colors.white, 0.45)!;
-    final darkStart = Color.lerp(const Color(0xFF1F1A2B), activity.ink, 0.22)!;
-    const darkEnd = Color(0xFF1A1624);
+    final bg = dark
+        ? Color.alphaBlend(activity.ink.withValues(alpha: 0.22), cardColorOf(context))
+        : activity.wash;
+    final border = dark
+        ? activity.ink.withValues(alpha: 0.42)
+        : Color.lerp(activity.wash, activity.ink, 0.34)!;
+    final rim = dark
+        ? Color.lerp(const Color(0xFF121016), activity.ink, 0.25)!
+        : Color.lerp(activity.wash, activity.ink, 0.48)!;
     return Pressable(
       onTap: activity.onTap,
       child: Opacity(
@@ -1143,116 +711,40 @@ class _TileCard extends StatelessWidget {
         child: SizedBox.expand(
           child: Container(
             clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: dark ? [darkStart, darkEnd] : [activity.wash, softEnd],
-              ),
-              borderRadius: BorderRadius.circular(28),
-              border: Border.all(
-                color: dark
-                    ? activity.ink.withValues(alpha: 0.32)
-                    : Colors.white.withValues(alpha: 0.85),
-                width: 1.5,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: dark
-                      ? const Color(0x40000000)
-                      : activity.ink.withValues(alpha: 0.14),
-                  blurRadius: 20,
-                  offset: const Offset(0, 9),
-                ),
-              ],
+            decoration: tactileDecoration(
+              fill: bg,
+              border: border,
+              rim: rim,
+              radius: 20,
+              borderWidth: 1.5,
+              rimHeight: 3.5,
+              dark: dark,
             ),
-            child: Stack(
-              children: [
-                PositionedDirectional(
-                  end: -22,
-                  top: -22,
-                  child: IgnorePointer(
-                    child: Container(
-                      width: 86,
-                      height: 86,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: activity.ink.withValues(alpha: dark ? 0.16 : 0.08),
-                      ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  EmojiIcon(activity.emoji, size: 34),
+                  const SizedBox(height: 8),
+                  Text(
+                    activity.title,
+                    maxLines: 1,
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: inkOf(context),
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
                     ),
                   ),
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(14, 14, 14, roomy ? 18 : 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _EmojiPlate(emoji: activity.emoji, size: roomy ? 64 : 50),
-                      const Spacer(),
-                      Text(
-                        activity.title,
-                        maxLines: 2,
-                        softWrap: true,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: inkOf(context),
-                          fontSize: roomy ? 20 : 16,
-                          fontWeight: FontWeight.w900,
-                          height: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        activity.subtitle,
-                        maxLines: 2,
-                        softWrap: true,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: mutedInkOf(context),
-                          fontSize: roomy ? 14 : 12.5,
-                          fontWeight: FontWeight.w600,
-                          height: 1.25,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
       ),
-    );
-  }
-}
-
-class _EmojiPlate extends StatelessWidget {
-  const _EmojiPlate({required this.emoji, required this.size});
-
-  final String emoji;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final dark = isDarkOf(context);
-    return Container(
-      width: size,
-      height: size,
-      decoration: BoxDecoration(
-        color: dark
-            ? const Color(0xFF2B253B)
-            : Colors.white.withValues(alpha: 0.88),
-        borderRadius: BorderRadius.circular(size * 0.32),
-        boxShadow: [
-          BoxShadow(
-            color: dark ? const Color(0x38000000) : const Color(0x10243047),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      alignment: Alignment.center,
-      child: EmojiIcon(emoji, size: size * 0.56),
     );
   }
 }
@@ -1297,146 +789,109 @@ class _BuddyHeroBanner extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = isDarkOf(context);
-    final accent = pet.species.accent();
-    final wash = pet.species.wash();
+    const skyFill = Color(0xFFC7E3FA);
+    const skyInk = Color(0xFF1D5687);
+    final fill = dark
+        ? Color.alphaBlend(skyInk.withValues(alpha: 0.24), cardColorOf(context))
+        : skyFill;
+    final border = dark
+        ? skyInk.withValues(alpha: 0.45)
+        : Color.lerp(skyFill, skyInk, 0.34)!;
+    final rim = dark
+        ? Color.lerp(const Color(0xFF121016), skyInk, 0.25)!
+        : Color.lerp(skyFill, skyInk, 0.48)!;
+
     return Pressable(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: dark
-                ? [
-                    Color.lerp(const Color(0xFF211C30), accent, 0.24)!,
-                    const Color(0xFF1A1624),
-                  ]
-                : [wash, Colors.white],
-          ),
-          borderRadius: BorderRadius.circular(28),
-          border: Border.all(
-            color: accent.withValues(alpha: dark ? 0.42 : 0.32),
-            width: 1.6,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: dark
-                  ? const Color(0x44000000)
-                  : accent.withValues(alpha: 0.18),
-              blurRadius: 22,
-              offset: const Offset(0, 10),
-            ),
-          ],
+        padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+        decoration: tactileDecoration(
+          fill: fill,
+          border: border,
+          rim: rim,
+          radius: 22,
+          borderWidth: 1.5,
+          rimHeight: 4,
+          dark: dark,
         ),
-        child: Row(
+        child: Column(
           children: [
+            Row(
+              children: [
+                Text(
+                  pet.displayName(arabic: arabic),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: inkOf(context),
+                    fontSize: 17,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const Spacer(),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: tactileDecoration(
+                    fill: const Color(0xFFFDE89E),
+                    border: const Color(0xFFD5B658),
+                    rim: const Color(0xFFC2A03F),
+                    radius: 99,
+                    borderWidth: 1.2,
+                    rimHeight: 2,
+                    dark: dark,
+                  ),
+                  child: Text(
+                    '⭐ $starsToday',
+                    style: const TextStyle(
+                      color: Color(0xFF7A5708),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             FloatingMotion(
               distance: 4,
               child: Container(
-                width: 62,
-                height: 62,
+                width: 80,
+                height: 80,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: dark ? const Color(0xFF2A2438) : Colors.white,
-                  border: Border.all(
-                    color: accent.withValues(alpha: dark ? 0.48 : 0.3),
-                    width: 2.5,
-                  ),
+                  color: cardColorOf(context).withValues(alpha: dark ? 0.5 : 0.92),
+                  border: Border.all(color: border, width: 1.5),
                 ),
                 alignment: Alignment.center,
-                child: PetGlyph(pet: pet, size: 32),
+                child: PetGlyph(pet: pet, size: 46),
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          pet.displayName(arabic: arabic),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: inkOf(context),
-                            fontSize: 18,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: dark ? 0.24 : 0.16),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          '${pet.species.treatEmoji()} ${pet.treats}',
-                          style: TextStyle(
-                            color: accent,
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: dark
-                              ? const Color(0x33F59E0B)
-                              : const Color(0xFFFFF1C9),
-                          borderRadius: BorderRadius.circular(99),
-                        ),
-                        child: Text(
-                          '⭐ $starsToday',
-                          style: TextStyle(
-                            color: dark
-                                ? const Color(0xFFFFD166)
-                                : const Color(0xFF9C6500),
-                            fontSize: 11.5,
-                            fontWeight: FontWeight.w900,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(99),
-                    child: LinearProgressIndicator(
-                      value: pet.stageProgress,
-                      minHeight: 7,
-                      backgroundColor: accent.withValues(alpha: 0.18),
-                      valueColor: AlwaysStoppedAnimation(accent),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    '${pet.stageTitle(arabic: arabic)} • ${arabic ? 'اضغط عشان تلعب معاه!' : 'Tap to play & feed!'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: mutedInkOf(context),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ],
+            const SizedBox(height: 12),
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+              decoration: tactileDecoration(
+                fill: cardColorOf(context),
+                border: border,
+                rim: rim,
+                radius: 14,
+                borderWidth: 1.3,
+                rimHeight: 2.5,
+                dark: dark,
+              ),
+              child: Text(
+                arabic
+                    ? 'أكّل صاحبك ${pet.species.treatEmoji()} (${pet.treats})'
+                    : 'Feed ${pet.species.treatEmoji()} (${pet.treats})',
+                style: TextStyle(
+                  color: inkOf(context),
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
-            const SizedBox(width: 8),
-            _EnterMark(color: accent),
           ],
         ),
       ),

@@ -1,18 +1,18 @@
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
-/// Fallback kid pink — prefer [kidAccentProvider] / [Profile.accent] for live color.
-const kidColor = Color(0xFFFF6F9C);
+/// Fallback kid coral-rose — prefer [kidAccentProvider] / [Profile.accent] for live color.
+const kidColor = Color(0xFFE07A8C);
 
-/// Soft rose — feminine persona brand.
-const feminineAccent = Color(0xFFE45C8A);
-const feminineSoft = Color(0xFFFFE1EA);
-const feminineGradient = [feminineAccent, Color(0xFFFF8FB4)];
+/// Warm dusty coral-rose — feminine persona brand (Direction B Tactile Playful).
+const feminineAccent = Color(0xFFD96B7F);
+const feminineSoft = Color(0xFFFBEAE8);
+const feminineGradient = [feminineAccent, Color(0xFFEA93A2)];
 
-/// Calm sky blue — masculine persona brand.
-const masculineAccent = Color(0xFF4B8FE8);
-const masculineSoft = Color(0xFFDDEBFF);
-const masculineGradient = [masculineAccent, Color(0xFF7EB6F5)];
+/// Calm tactile sky blue — masculine persona brand.
+const masculineAccent = Color(0xFF4B8EC9);
+const masculineSoft = Color(0xFFE7F3FD);
+const masculineGradient = [masculineAccent, Color(0xFF7CB2E0)];
 
 /// Default / fallback brand (feminine). Prefer [brandOf] so the color follows settings.
 const momColor = feminineAccent;
@@ -28,38 +28,67 @@ List<Color> brandGradientOf(BuildContext context) {
 
 bool isDarkOf(BuildContext context) => Theme.of(context).brightness == Brightness.dark;
 
-/// Warm "rice paper" page background (light fallback). Prefer [pageBgOf].
-const groupedBackground = Color(0xFFF7F5F2);
+/// Warm soft cream page background (light fallback). Prefer [pageBgOf].
+const groupedBackground = Color(0xFFFCF8F0);
 
-/// Main text color (light fallback). Prefer [inkOf].
-const ink = Color(0xFF1F1B24);
+/// Warm espresso-charcoal text color (light fallback). Prefer [inkOf].
+const ink = Color(0xFF2D2620);
 
-/// Secondary text (light fallback). Prefer [mutedInkOf].
-const mutedInk = Color(0xFF5E5868);
+/// Warm muted taupe secondary text (light fallback). Prefer [mutedInkOf].
+const mutedInk = Color(0xFF786E65);
 
-/// Fresh green for "done" and success states.
-const successColor = Color(0xFF15803D);
+/// Tactile mint green for "done" and success states.
+const successColor = Color(0xFF2F8F5B);
 
-/// Amber for "needs attention"; system orange is too light on white.
-const warningColor = Color(0xFFB45309);
+/// Warm butter-honey amber for "needs attention".
+const warningColor = Color(0xFFC4861C);
 
-/// Red for destructive actions and errors.
-const dangerColor = Color(0xFFDC2626);
+/// Warm coral red for destructive actions and errors.
+const dangerColor = Color(0xFFD44E4A);
 
-/// Warm terracotta for food accents, matching the pot in the app icon.
-const foodColor = Color(0xFFC2532A);
+/// Warm peach-terracotta for food accents.
+const foodColor = Color(0xFFC76B3E);
 
-/// Hairline border for white cards on the paper background (light fallback).
-const hairline = Color(0xFFECE8E3);
+/// Warm sand outline border for tactile cards (light fallback).
+const hairline = Color(0xFFE4DDD2);
 
-/// One corner radius for cards across the app.
-const cardRadius = 22.0;
+/// Tactile 3D bottom ledge color for neutral cards (light fallback).
+const tactileRim = Color(0xFFD4CBBF);
 
-/// Clay-style lift (light fallback). Prefer [softShadowOf].
+/// Tactile corner radius for cards across the app.
+const cardRadius = 20.0;
+
+/// Tactile 3D bottom-ledge lift (light fallback). Prefer [softShadowOf].
 const softShadow = [
-  BoxShadow(color: Color(0x142A1E3C), blurRadius: 24, offset: Offset(0, 10)),
-  BoxShadow(color: Color(0x0A2A1E3C), blurRadius: 4, offset: Offset(0, 1)),
+  BoxShadow(color: Color(0xFFD4CBBF), blurRadius: 0, offset: Offset(0, 3.5)),
+  BoxShadow(color: Color(0x0A2D2620), blurRadius: 10, offset: Offset(0, 6)),
 ];
+
+/// Direction B signature tactile surface: crisp border + solid 3D bottom rim.
+BoxDecoration tactileDecoration({
+  required Color fill,
+  required Color border,
+  Color? rim,
+  double radius = cardRadius,
+  double borderWidth = 1.4,
+  double rimHeight = 3.5,
+  bool dark = false,
+}) {
+  final ledge = rim ?? Color.lerp(border, Colors.black, dark ? 0.35 : 0.14)!;
+  return BoxDecoration(
+    color: fill,
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(color: border, width: borderWidth),
+    boxShadow: [
+      BoxShadow(color: ledge, blurRadius: 0, offset: Offset(0, rimHeight)),
+      BoxShadow(
+        color: Colors.black.withValues(alpha: dark ? 0.24 : 0.04),
+        blurRadius: 10,
+        offset: Offset(0, rimHeight + 3),
+      ),
+    ],
+  );
+}
 
 /// App surface / text tokens that switch with light and dark themes.
 @immutable
@@ -90,37 +119,37 @@ class AppPalette extends ThemeExtension<AppPalette> {
   final Color danger;
   final Color food;
 
-  /// Warm rice-paper day theme.
+  /// Warm cream day theme — tactile, cozy, and easy on the eyes (Direction B).
   static const light = AppPalette(
-    page: Color(0xFFF7F5F2),
+    page: Color(0xFFFCF8F0),
     card: Color(0xFFFFFFFF),
-    ink: Color(0xFF1F1B24),
-    muted: Color(0xFF5E5868),
-    hairline: Color(0xFFECE8E3),
-    chip: Color(0xFFFFFFFF),
+    ink: Color(0xFF2D2620),
+    muted: Color(0xFF786E65),
+    hairline: Color(0xFFE4DDD2),
+    chip: Color(0xFFF5EFE4),
     shadow: softShadow,
-    success: Color(0xFF15803D),
-    warning: Color(0xFFB45309),
-    danger: Color(0xFFDC2626),
-    food: Color(0xFFC2532A),
+    success: Color(0xFF2F8F5B),
+    warning: Color(0xFFC4861C),
+    danger: Color(0xFFD44E4A),
+    food: Color(0xFFC76B3E),
   );
 
-  /// Warm charcoal night — soft plum undertone, not cold blue-grey.
+  /// Warm cocoa-charcoal night — soft tactile depth for evening use.
   static const dark = AppPalette(
-    page: Color(0xFF121015),
-    card: Color(0xFF1E1A24),
-    ink: Color(0xFFF3EEF6),
-    muted: Color(0xFFA89EB3),
-    hairline: Color(0xFF322C3A),
-    chip: Color(0xFF26212C),
+    page: Color(0xFF18161B),
+    card: Color(0xFF232028),
+    ink: Color(0xFFF5F1EB),
+    muted: Color(0xFFA9A099),
+    hairline: Color(0xFF393442),
+    chip: Color(0xFF2B2732),
     shadow: [
-      BoxShadow(color: Color(0x66000000), blurRadius: 28, offset: Offset(0, 12)),
-      BoxShadow(color: Color(0x33000000), blurRadius: 4, offset: Offset(0, 1)),
+      BoxShadow(color: Color(0xFF0E0C10), blurRadius: 0, offset: Offset(0, 3.5)),
+      BoxShadow(color: Color(0x38000000), blurRadius: 12, offset: Offset(0, 6)),
     ],
-    success: Color(0xFF4ADE80),
-    warning: Color(0xFFFBBF24),
-    danger: Color(0xFFF87171),
-    food: Color(0xFFE07A52),
+    success: Color(0xFF56C58A),
+    warning: Color(0xFFF0B954),
+    danger: Color(0xFFEB7672),
+    food: Color(0xFFE2885C),
   );
 
   @override
@@ -190,21 +219,22 @@ BoxDecoration cardDecorationOf(BuildContext context) => BoxDecoration(
       color: cardColorOf(context),
       borderRadius: const BorderRadius.all(Radius.circular(cardRadius)),
       boxShadow: softShadowOf(context),
-      border: isDarkOf(context) ? Border.all(color: hairlineOf(context)) : null,
+      border: Border.all(color: hairlineOf(context), width: 1.4),
     );
 
+/// Clean decoration for [CupertinoListSection.insetGrouped] (no outer shadow,
+/// since CupertinoListSection clips its bounds and would cut off a 3D rim).
 BoxDecoration sectionDecorationOf(BuildContext context) => BoxDecoration(
       color: cardColorOf(context),
       borderRadius: const BorderRadius.all(Radius.circular(cardRadius)),
-      boxShadow: softShadowOf(context),
-      border: isDarkOf(context) ? Border.all(color: hairlineOf(context)) : null,
+      border: Border.all(color: hairlineOf(context), width: 1.4),
     );
 
 /// Legacy aliases — prefer the `*Of(context)` helpers above.
 const sectionDecoration = BoxDecoration(
   color: Colors.white,
   borderRadius: BorderRadius.all(Radius.circular(cardRadius)),
-  boxShadow: softShadow,
+  border: Border.fromBorderSide(BorderSide(color: hairline, width: 1.4)),
 );
 
 const cardDecoration = BoxDecoration(
@@ -356,25 +386,25 @@ ThemeData buildTheme({Color accent = feminineAccent, Brightness brightness = Bri
       surfaceTintColor: Colors.transparent,
       modalBackgroundColor: palette.card,
       modalBarrierColor: Colors.black.withValues(
-        alpha: brightness == Brightness.dark ? 0.54 : 0.36,
+        alpha: brightness == Brightness.dark ? 0.48 : 0.26,
       ),
-      dragHandleColor: palette.muted.withValues(alpha: 0.28),
-      dragHandleSize: const Size(40, 4.5),
+      dragHandleColor: palette.muted.withValues(alpha: 0.24),
+      dragHandleSize: const Size(36, 4),
       clipBehavior: Clip.antiAlias,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: palette.card,
       surfaceTintColor: Colors.transparent,
       barrierColor: Colors.black.withValues(
-        alpha: brightness == Brightness.dark ? 0.54 : 0.36,
+        alpha: brightness == Brightness.dark ? 0.48 : 0.26,
       ),
       titleTextStyle: TextStyle(
         fontFamily: appFont,
-        fontSize: 19,
-        fontWeight: FontWeight.w800,
+        fontSize: 18,
+        fontWeight: FontWeight.w700,
         color: palette.ink,
       ),
       contentTextStyle: TextStyle(
@@ -384,13 +414,8 @@ ThemeData buildTheme({Color accent = feminineAccent, Brightness brightness = Bri
         color: palette.muted,
       ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(28),
-        side: BorderSide(
-          color: brightness == Brightness.dark
-              ? palette.hairline
-              : brand.withValues(alpha: 0.14),
-          width: 1.2,
-        ),
+        borderRadius: BorderRadius.circular(24),
+        side: BorderSide(color: palette.hairline, width: 1),
       ),
     ),
     snackBarTheme: SnackBarThemeData(
@@ -399,18 +424,13 @@ ThemeData buildTheme({Color accent = feminineAccent, Brightness brightness = Bri
       backgroundColor: palette.card,
       contentTextStyle: TextStyle(
         fontFamily: appFont,
-        fontSize: 14.5,
-        fontWeight: FontWeight.w700,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
         color: palette.ink,
       ),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(26),
-        side: BorderSide(
-          color: brand.withValues(
-            alpha: brightness == Brightness.dark ? 0.34 : 0.22,
-          ),
-          width: 1.25,
-        ),
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: palette.hairline, width: 1),
       ),
     ),
     listTileTheme: ListTileThemeData(

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui';
 
 import 'package:flutter/material.dart';
 
@@ -139,14 +138,14 @@ class _UnifiedAppToastState extends State<_UnifiedAppToast>
   );
   late final Animation<Offset> _slide = Tween<Offset>(
     begin: widget.position == AppToastPosition.top
-        ? const Offset(0, -0.35)
-        : const Offset(0, 0.35),
+        ? const Offset(0, -0.25)
+        : const Offset(0, 0.25),
     end: Offset.zero,
   ).animate(
-    CurvedAnimation(parent: _controller, curve: Curves.easeOutBack),
+    CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
   );
   late final Animation<double> _scale = Tween<double>(
-    begin: 0.94,
+    begin: 0.96,
     end: 1.0,
   ).animate(
     CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic),
@@ -186,90 +185,62 @@ class _UnifiedAppToastState extends State<_UnifiedAppToast>
   @override
   Widget build(BuildContext context) {
     final isTop = widget.position == AppToastPosition.top;
-    final bg = widget.surface.withValues(alpha: widget.dark ? 0.92 : 0.95);
-    final borderColor = widget.accent.withValues(
-      alpha: widget.dark ? 0.34 : 0.22,
-    );
+    final bg = widget.surface;
+    final borderColor = widget.dark ? const Color(0xFF393442) : hairline;
+    final rimColor = widget.dark ? const Color(0xFF0E0C10) : tactileRim;
 
-    final pill = ClipRRect(
-      borderRadius: BorderRadius.circular(26),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 420),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: borderColor, width: 1.25),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(
-                  alpha: widget.dark ? 0.40 : 0.12,
-                ),
-                blurRadius: 24,
-                offset: const Offset(0, 10),
-              ),
-              BoxShadow(
+    final pill = Container(
+      constraints: const BoxConstraints(maxWidth: 400),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: tactileDecoration(
+        fill: bg,
+        border: borderColor,
+        rim: rimColor,
+        radius: 20,
+        borderWidth: 1.4,
+        rimHeight: 3,
+        dark: widget.dark,
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (widget.emoji != null || widget.icon != null) ...[
+            Container(
+              width: 32,
+              height: 32,
+              decoration: BoxDecoration(
                 color: widget.accent.withValues(
-                  alpha: widget.dark ? 0.16 : 0.10,
+                  alpha: widget.dark ? 0.22 : 0.14,
                 ),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (widget.emoji != null || widget.icon != null) ...[
-                Container(
-                  width: 34,
-                  height: 34,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [
-                        widget.accent.withValues(
-                          alpha: widget.dark ? 0.28 : 0.20,
-                        ),
-                        widget.accent.withValues(
-                          alpha: widget.dark ? 0.14 : 0.08,
-                        ),
-                      ],
-                    ),
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: widget.accent.withValues(alpha: 0.24),
-                      width: 1,
-                    ),
-                  ),
-                  alignment: Alignment.center,
-                  child: widget.emoji != null
-                      ? EmojiIcon(widget.emoji!, size: 20)
-                      : Icon(widget.icon, color: widget.accent, size: 18),
-                ),
-                const SizedBox(width: 11),
-              ],
-              Flexible(
-                child: Text(
-                  widget.message,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontFamily: appFont,
-                    color: widget.inkColor,
-                    fontSize: 14.5,
-                    fontWeight: FontWeight.w700,
-                    height: 1.35,
-                    decoration: TextDecoration.none,
-                  ),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(
+                  color: widget.accent.withValues(alpha: 0.28),
+                  width: 1.2,
                 ),
               ),
-            ],
+              alignment: Alignment.center,
+              child: widget.emoji != null
+                  ? EmojiIcon(widget.emoji!, size: 17)
+                  : Icon(widget.icon, color: widget.accent, size: 16),
+            ),
+            const SizedBox(width: 10),
+          ],
+          Flexible(
+            child: Text(
+              widget.message,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontFamily: appFont,
+                color: widget.inkColor,
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                height: 1.35,
+                decoration: TextDecoration.none,
+              ),
+            ),
           ),
-        ),
+        ],
       ),
     );
 
@@ -351,9 +322,9 @@ class _ConfettiBurstState extends State<_ConfettiBurst>
       color: [
         widget.brand,
         kidColor,
-        const Color(0xFFFFB347),
-        const Color(0xFF34C759),
-        const Color(0xFF4FACFE),
+        const Color(0xFFE9B96E),
+        const Color(0xFF5BB98B),
+        const Color(0xFF7CA9D8),
       ][_rand.nextInt(5)],
       size: 6.0 + _rand.nextDouble() * 7,
     );

@@ -59,18 +59,10 @@ class IosIconBox extends StatelessWidget {
       width: size,
       height: size,
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            color.withValues(alpha: 0.2),
-            color.withValues(alpha: 0.1),
-          ],
-        ),
-        borderRadius: BorderRadius.circular(size * 0.32),
-        border: Border.all(color: color.withValues(alpha: 0.18), width: 1),
+        color: color.withValues(alpha: isDarkOf(context) ? 0.18 : 0.10),
+        borderRadius: BorderRadius.circular(size * 0.30),
       ),
-      child: Icon(icon, color: color, size: size * 0.56),
+      child: Icon(icon, color: color, size: size * 0.54),
     );
   }
 }
@@ -84,7 +76,7 @@ class IosSectionHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Text(
     text,
-    style: TextStyle(fontSize: 15, color: inkOf(context).withValues(alpha: 0.75), fontWeight: FontWeight.w800),
+    style: TextStyle(fontSize: 14.5, color: mutedInkOf(context), fontWeight: FontWeight.w700),
   );
 }
 
@@ -103,28 +95,28 @@ class EmptyState extends StatelessWidget {
         child: Column(
           children: [
             Container(
-              width: 128,
-              height: 128,
+              width: 100,
+              height: 100,
               decoration: BoxDecoration(
                 color: cardColorOf(context),
                 shape: BoxShape.circle,
                 boxShadow: softShadowOf(context),
-                border: isDarkOf(context) ? Border.all(color: hairlineOf(context)) : null,
+                border: Border.all(color: hairlineOf(context), width: 1),
               ),
               alignment: Alignment.center,
-              child: FloatingMotion(child: EmojiIcon(emoji, size: 68)),
+              child: EmojiIcon(emoji, size: 48),
             ),
-            const SizedBox(height: 20),
+            const SizedBox(height: 18),
             Text(
               title,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 21, fontWeight: FontWeight.w800, color: inkOf(context)),
+              style: TextStyle(fontSize: 19, fontWeight: FontWeight.w700, color: inkOf(context)),
             ),
             const SizedBox(height: 6),
             Text(
               message,
               textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 15, height: 1.5, color: mutedInkOf(context)),
+              style: TextStyle(fontSize: 14.5, height: 1.5, color: mutedInkOf(context)),
             ),
           ],
         ),
@@ -152,26 +144,30 @@ class IosAddButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final gradient = colors ?? brandGradientOf(context);
-    final glow = gradient.first;
+    final fill = colors?.first ?? brandOf(context);
+    final dark = isDarkOf(context);
     return Pressable(
       onTap: onPressed,
       child: Container(
-        height: 56,
-        padding: const EdgeInsets.symmetric(horizontal: 22),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          gradient: LinearGradient(colors: gradient),
-          boxShadow: [BoxShadow(color: glow.withValues(alpha: 0.35), blurRadius: 18, offset: const Offset(0, 8))],
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        decoration: tactileDecoration(
+          fill: fill,
+          border: Color.lerp(fill, Colors.black, 0.14)!,
+          rim: Color.lerp(fill, Colors.black, 0.28)!,
+          radius: 26,
+          borderWidth: 1.5,
+          rimHeight: 3.5,
+          dark: dark,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, color: Colors.white, size: 22),
+            Icon(icon, color: Colors.white, size: 20),
             const SizedBox(width: 8),
             Text(
               label,
-              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 16),
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15.5),
             ),
           ],
         ),

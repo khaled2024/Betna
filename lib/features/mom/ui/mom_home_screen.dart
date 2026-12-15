@@ -51,7 +51,6 @@ class MomHomeScreen extends ConsumerWidget {
     );
     final copy = ref.watch(appCopyProvider);
     final brand = brandOf(context);
-    final dark = isDarkOf(context);
     final now = DateTime.now();
     final weekStart = weekStartOf(now);
     final weekKey = dateKey(weekStart);
@@ -104,51 +103,19 @@ class MomHomeScreen extends ConsumerWidget {
           parent: AlwaysScrollableScrollPhysics(),
         ),
         slivers: [
-          // Curved Atmospheric Command Header
+          // Borderless Editorial Daily Brief Header (Maple / Apple Journal style)
           SliverToBoxAdapter(
-            child: Container(
+            child: Padding(
               padding: EdgeInsets.fromLTRB(
                 18,
                 MediaQuery.paddingOf(context).top + 8,
                 18,
-                22,
-              ),
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: dark
-                      ? [
-                          Color.alphaBlend(
-                            brand.withValues(alpha: 0.26),
-                            const Color(0xFF1D1829),
-                          ),
-                          const Color(0xFF161320),
-                        ]
-                      : [
-                          Color.alphaBlend(
-                            brand.withValues(alpha: 0.16),
-                            const Color(0xFFFFFAF6),
-                          ),
-                          Color.alphaBlend(
-                            brand.withValues(alpha: 0.05),
-                            pageBgOf(context),
-                          ),
-                        ],
-                ),
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(34),
-                ),
-                border: Border(
-                  bottom: BorderSide(
-                    color: brand.withValues(alpha: dark ? 0.22 : 0.12),
-                  ),
-                ),
+                8,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // Top Bar
+                  // Minimal Top Bar
                   Row(
                     children: [
                       _RoundIconButton(
@@ -156,28 +123,28 @@ class MomHomeScreen extends ConsumerWidget {
                         label: copy.back,
                         onTap: () => Navigator.pop(context),
                       ),
-                      const Spacer(),
+                      const SizedBox(width: 10),
                       Container(
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
+                          horizontal: 11,
                           vertical: 6,
                         ),
                         decoration: BoxDecoration(
-                          color: cardColorOf(context).withValues(alpha: 0.88),
+                          color: cardColorOf(context),
                           borderRadius: BorderRadius.circular(99),
                           border: Border.all(color: hairlineOf(context)),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            EmojiIcon(now.hour < 12 ? '☀️' : '🌙', size: 15),
+                            EmojiIcon(now.hour < 12 ? '☀️' : '🌙', size: 14),
                             const SizedBox(width: 6),
                             Text(
                               '${weekdayNames(copy)[now.weekday]} ${shortDate(now)}',
                               style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: inkOf(context),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: mutedInkOf(context),
                               ),
                             ),
                           ],
@@ -191,12 +158,12 @@ class MomHomeScreen extends ConsumerWidget {
                       ),
                     ],
                   ),
-                  const SizedBox(height: 14),
+                  const SizedBox(height: 18),
 
-                  // Mom Profile Row
+                  // Mom Profile Row on open canvas
                   EntranceAnimation(
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 2),
                       child: Row(
                         children: [
                           Expanded(
@@ -206,9 +173,9 @@ class MomHomeScreen extends ConsumerWidget {
                                 Text(
                                   greeting,
                                   style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w700,
-                                    color: brand,
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: mutedInkOf(context),
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -220,15 +187,15 @@ class MomHomeScreen extends ConsumerWidget {
                                         maxLines: 1,
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
-                                          fontSize: 30,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: -0.6,
+                                          fontSize: 28,
+                                          fontWeight: FontWeight.w700,
+                                          letterSpacing: -0.4,
                                           color: inkOf(context),
                                         ),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
-                                    const EmojiIcon('👋', size: 26),
+                                    const EmojiIcon('👋', size: 22),
                                   ],
                                 ),
                               ],
@@ -238,23 +205,17 @@ class MomHomeScreen extends ConsumerWidget {
                           Hero(
                             tag: avatarHeroTag(ProfileId.mom),
                             child: Container(
-                              padding: const EdgeInsets.all(3.5),
+                              padding: const EdgeInsets.all(2.5),
                               decoration: BoxDecoration(
                                 shape: BoxShape.circle,
-                                gradient: LinearGradient(
-                                  colors: brandGradientOf(context),
+                                border: Border.all(
+                                  color: brand.withValues(alpha: 0.28),
+                                  width: 1.5,
                                 ),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: brand.withValues(alpha: 0.3),
-                                    blurRadius: 16,
-                                    offset: const Offset(0, 6),
-                                  ),
-                                ],
                               ),
                               child: AvatarView(
                                 profile: mom,
-                                size: 60,
+                                size: 54,
                                 color: brand,
                               ),
                             ),
@@ -266,16 +227,16 @@ class MomHomeScreen extends ConsumerWidget {
 
                   const SizedBox(height: 18),
 
-                  // Quick Action Command Dock
+                  // Direction B Tactile Pastel Quick Action Tiles (4-up row)
                   EntranceAnimation(
                     index: 1,
                     child: Row(
                       children: [
                         Expanded(
                           child: _QuickDockButton(
-                            emoji: '🤖',
+                            emoji: '✨',
                             label: copy.t('المساعد', 'AI Chat'),
-                            accent: const Color(0xFF7B68EE),
+                            pastel: Pastel.butter,
                             badge: 'AI',
                             onTap: () => open(const AssistantScreen()),
                           ),
@@ -285,7 +246,7 @@ class MomHomeScreen extends ConsumerWidget {
                           child: _QuickDockButton(
                             emoji: '📝',
                             label: copy.t('ملاحظات', 'Notes'),
-                            accent: const Color(0xFFD98B00),
+                            pastel: Pastel.sky,
                             badge: openNotes > 0 ? '$openNotes' : null,
                             onTap: () => open(const NotesScreen()),
                           ),
@@ -295,7 +256,7 @@ class MomHomeScreen extends ConsumerWidget {
                           child: _QuickDockButton(
                             emoji: '🛒',
                             label: copy.t('المشتريات', 'Shop'),
-                            accent: const Color(0xFFE06A4A),
+                            pastel: Pastel.blush,
                             onTap: () => open(const ShoppingListScreen()),
                           ),
                         ),
@@ -304,7 +265,7 @@ class MomHomeScreen extends ConsumerWidget {
                           child: _QuickDockButton(
                             emoji: dosesLeft > 0 ? '💊' : '🩺',
                             label: copy.t('الصحة', 'Health'),
-                            accent: const Color(0xFF2AA86B),
+                            pastel: Pastel.mint,
                             badge: dosesLeft > 0 ? '$dosesLeft' : null,
                             onTap: () => goTab(2),
                           ),
@@ -511,20 +472,21 @@ class _QuickDockButton extends StatelessWidget {
   const _QuickDockButton({
     required this.emoji,
     required this.label,
-    required this.accent,
+    required this.pastel,
     required this.onTap,
     this.badge,
   });
 
   final String emoji;
   final String label;
-  final Color accent;
+  final Pastel pastel;
   final String? badge;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final dark = isDarkOf(context);
+    final tone = pastel.resolve(context);
     return Pressable(
       onTap: () {
         HapticFeedback.selectionClick();
@@ -532,19 +494,14 @@ class _QuickDockButton extends StatelessWidget {
       },
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 6),
-        decoration: BoxDecoration(
-          color: cardColorOf(context).withValues(alpha: dark ? 0.85 : 0.96),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-            color: accent.withValues(alpha: dark ? 0.28 : 0.18),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: accent.withValues(alpha: dark ? 0.18 : 0.10),
-              blurRadius: 16,
-              offset: const Offset(0, 6),
-            ),
-          ],
+        decoration: tactileDecoration(
+          fill: tone.fill,
+          border: tone.borderOf(dark: dark),
+          rim: tone.rimOf(dark: dark),
+          radius: 18,
+          borderWidth: 1.5,
+          rimHeight: 3.5,
+          dark: dark,
         ),
         child: Stack(
           clipBehavior: Clip.none,
@@ -553,16 +510,7 @@ class _QuickDockButton extends StatelessWidget {
             Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: dark ? 0.22 : 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  alignment: Alignment.center,
-                  child: EmojiIcon(emoji, size: 22),
-                ),
+                EmojiIcon(emoji, size: 24),
                 const SizedBox(height: 6),
                 Text(
                   label,
@@ -570,7 +518,7 @@ class _QuickDockButton extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 12,
-                    fontWeight: FontWeight.w800,
+                    fontWeight: FontWeight.w700,
                     color: inkOf(context),
                   ),
                 ),
@@ -578,23 +526,24 @@ class _QuickDockButton extends StatelessWidget {
             ),
             if (badge != null)
               PositionedDirectional(
-                top: -4,
-                end: 2,
+                top: -6,
+                end: 0,
                 child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 2,
-                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                   decoration: BoxDecoration(
-                    color: accent,
+                    color: cardColorOf(context),
                     borderRadius: BorderRadius.circular(99),
+                    border: Border.all(
+                      color: tone.borderOf(dark: dark),
+                      width: 1.2,
+                    ),
                   ),
                   child: Text(
                     badge!,
-                    style: const TextStyle(
-                      color: Colors.white,
+                    style: TextStyle(
+                      color: tone.accent,
                       fontSize: 10,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                     ),
                   ),
                 ),
@@ -628,7 +577,7 @@ class _MomTasksHomeCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final dark = isDarkOf(context);
-    final accent = const Color(0xFF7B68EE);
+    final tone = Pastel.mint.resolve(context);
     final left = (total - done).clamp(0, 999);
     final progress = total == 0 ? 0.0 : done / total;
 
@@ -636,38 +585,14 @@ class _MomTasksHomeCard extends StatelessWidget {
       onTap: onOpen,
       child: Container(
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: dark
-                ? [
-                    Color.alphaBlend(
-                      accent.withValues(alpha: 0.22),
-                      const Color(0xFF1D1A2B),
-                    ),
-                    const Color(0xFF161321),
-                  ]
-                : [
-                    Colors.white,
-                    Color.alphaBlend(
-                      accent.withValues(alpha: 0.09),
-                      Colors.white,
-                    ),
-                  ],
-          ),
-          borderRadius: BorderRadius.circular(26),
-          border: Border.all(
-            color: accent.withValues(alpha: dark ? 0.34 : 0.22),
-            width: 1.6,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: accent.withValues(alpha: dark ? 0.16 : 0.10),
-              blurRadius: 18,
-              offset: const Offset(0, 8),
-            ),
-          ],
+        decoration: tactileDecoration(
+          fill: tone.fill,
+          border: tone.borderOf(dark: dark),
+          rim: tone.rimOf(dark: dark),
+          radius: 20,
+          borderWidth: 1.5,
+          rimHeight: 3.5,
+          dark: dark,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -675,14 +600,18 @@ class _MomTasksHomeCard extends StatelessWidget {
             Row(
               children: [
                 Container(
-                  width: 46,
-                  height: 46,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(16),
+                    color: cardColorOf(context).withValues(alpha: dark ? 0.45 : 0.88),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: tone.borderOf(dark: dark),
+                      width: 1.2,
+                    ),
                   ),
                   alignment: Alignment.center,
-                  child: EmojiIcon(nextTaskEmoji, size: 24),
+                  child: EmojiIcon(nextTaskEmoji, size: 22),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -701,7 +630,7 @@ class _MomTasksHomeCard extends StatelessWidget {
                               ),
                         style: TextStyle(
                           fontSize: 15.5,
-                          fontWeight: FontWeight.w900,
+                          fontWeight: FontWeight.w700,
                           color: inkOf(context),
                         ),
                       ),
@@ -717,8 +646,8 @@ class _MomTasksHomeCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: mutedInkOf(context),
+                          fontWeight: FontWeight.w500,
+                          color: tone.accent,
                         ),
                       ),
                     ],
@@ -729,30 +658,33 @@ class _MomTasksHomeCard extends StatelessWidget {
                   onTap: onOpenAi,
                   child: Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 11,
-                      vertical: 8,
+                      horizontal: 10,
+                      vertical: 7,
                     ),
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [Color(0xFF7B68EE), Color(0xFFEC4899)],
-                      ),
-                      borderRadius: BorderRadius.circular(14),
+                    decoration: tactileDecoration(
+                      fill: cardColorOf(context),
+                      border: tone.borderOf(dark: dark),
+                      rim: tone.rimOf(dark: dark),
+                      radius: 12,
+                      borderWidth: 1.2,
+                      rimHeight: 2,
+                      dark: dark,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(
+                        Icon(
                           Icons.auto_awesome_rounded,
-                          size: 15,
-                          color: Colors.white,
+                          size: 14,
+                          color: tone.accent,
                         ),
                         const SizedBox(width: 4),
                         Text(
                           copy.t('اقتراح AI', 'AI Ideas'),
-                          style: const TextStyle(
-                            color: Colors.white,
+                          style: TextStyle(
+                            color: tone.accent,
                             fontSize: 11.5,
-                            fontWeight: FontWeight.w900,
+                            fontWeight: FontWeight.w700,
                           ),
                         ),
                       ],
@@ -762,13 +694,26 @@ class _MomTasksHomeCard extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(99),
-              child: LinearProgressIndicator(
-                value: progress,
-                minHeight: 8,
-                backgroundColor: accent.withValues(alpha: 0.14),
-                valueColor: AlwaysStoppedAnimation(accent),
+            Container(
+              height: 10,
+              decoration: BoxDecoration(
+                color: cardColorOf(context).withValues(alpha: dark ? 0.35 : 0.72),
+                borderRadius: BorderRadius.circular(99),
+                border: Border.all(
+                  color: tone.borderOf(dark: dark),
+                  width: 1,
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: FractionallySizedBox(
+                alignment: AlignmentDirectional.centerStart,
+                widthFactor: progress.clamp(0.0, 1.0),
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: tone.accent,
+                    borderRadius: BorderRadius.circular(99),
+                  ),
+                ),
               ),
             ),
           ],

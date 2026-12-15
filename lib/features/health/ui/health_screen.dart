@@ -24,7 +24,7 @@ import '../logic/prescription_ai.dart';
 
 part 'health_widgets.dart';
 
-const _healthColor = Color(0xFF34C759);
+const _healthColor = Color(0xFF2B8A5B);
 
 enum _Tab { vaccines, medicine, growth, doctor }
 
@@ -84,20 +84,20 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
                 20,
               ),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: dark
-                      ? const [Color(0xFF162729), Color(0xFF141A24)]
-                      : const [Color(0xFFE3F7F4), Color(0xFFF3FAFF)],
-                ),
+                color: dark
+                    ? Color.alphaBlend(
+                        _healthColor.withValues(alpha: 0.08),
+                        cardColorOf(context),
+                      )
+                    : Color.alphaBlend(
+                        _healthColor.withValues(alpha: 0.05),
+                        Colors.white,
+                      ),
                 borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(32),
+                  bottom: Radius.circular(24),
                 ),
                 border: Border(
-                  bottom: BorderSide(
-                    color: const Color(0xFF1FA67A).withValues(alpha: 0.16),
-                  ),
+                  bottom: BorderSide(color: hairlineOf(context), width: 1),
                 ),
               ),
               child: Column(
@@ -124,8 +124,8 @@ class _HealthScreenState extends ConsumerState<HealthScreen> {
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w900,
+                                fontSize: 22,
+                                fontWeight: FontWeight.w700,
                                 color: inkOf(context),
                               ),
                             ),

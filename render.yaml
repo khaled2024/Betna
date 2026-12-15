@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: baitna-yt-downloader
+    runtime: docker
+    dockerfilePath: ./tool/yt_server/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: "10000"
+      # Optional: set a shared secret if you want to lock the server to your app.
+      - key: BAITNA_API_KEY
+        sync: false
+      # Optional: base64-encoded cookies.txt if YouTube ever asks for sign-in on cloud IPs.
+      - key: YT_COOKIES_B64
+        sync: false

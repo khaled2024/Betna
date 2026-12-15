@@ -18,9 +18,13 @@ class MainActivity : FlutterFragmentActivity() {
   private var recordingPath: String? = null
   private var pendingPath: String? = null
   private var pendingResult: MethodChannel.Result? = null
+  private var ytdlpBridge: YtdlpBridge? = null
 
   override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
     super.configureFlutterEngine(flutterEngine)
+    val bridge = YtdlpBridge(applicationContext)
+    bridge.register(flutterEngine.dartExecutor.binaryMessenger)
+    ytdlpBridge = bridge
     MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
       .setMethodCallHandler { call, result ->
         when (call.method) {

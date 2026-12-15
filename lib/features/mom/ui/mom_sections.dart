@@ -25,102 +25,107 @@ class _TodayCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final planned = mealName != null;
+    final dark = isDarkOf(context);
+    final tone = Pastel.peach.resolve(context);
     return Pressable(
       onTap: onTap,
       child: Container(
-        height: 200,
         clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(28),
-          gradient: LinearGradient(
-            begin: AlignmentDirectional.topStart,
-            end: AlignmentDirectional.bottomEnd,
-            colors: brandGradientOf(context),
-          ),
-          border: Border.all(
-            color: Colors.white.withValues(alpha: 0.24),
-            width: 1.2,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: brandOf(context).withValues(alpha: 0.32),
-              blurRadius: 26,
-              offset: const Offset(0, 12),
-            ),
-          ],
+        decoration: tactileDecoration(
+          fill: tone.fill,
+          border: tone.borderOf(dark: dark),
+          rim: tone.rimOf(dark: dark),
+          radius: 20,
+          borderWidth: 1.5,
+          rimHeight: 3.5,
+          dark: dark,
         ),
-        child: Stack(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const PositionedDirectional(end: -40, top: -50, child: _Bubble(size: 170)),
-            const PositionedDirectional(end: 80, bottom: -60, child: _Bubble(size: 110)),
-            PositionedDirectional(
-              end: 14,
-              top: 28,
-              child: FloatingMotion(
-                distance: 5,
-                child: EmojiIcon(planned && emoji.isNotEmpty ? emoji : '🍽️', size: 92),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                    decoration: BoxDecoration(color: Colors.white24, borderRadius: BorderRadius.circular(20)),
-                    child: Text(
-                      copy.t('غداء النهارده', 'Today’s lunch'),
-                      style: const TextStyle(fontSize: 12, color: Colors.white, fontWeight: FontWeight.w700),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  decoration: BoxDecoration(
+                    color: cardColorOf(context).withValues(alpha: dark ? 0.45 : 0.88),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: tone.borderOf(dark: dark),
+                      width: 1.2,
                     ),
                   ),
-                  const SizedBox(height: 10),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 112),
-                    child: Text(
-                      mealName ?? copy.noLunchPlanned,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 26,
-                        height: 1.15,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: -0.3,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 112),
-                    child: Text(
-                      planned
-                          ? (ingredients == 0
-                              ? copy.g('دوسي وشوفي طريقة العمل', 'دوس وشوف طريقة العمل', 'Tap to see the recipe')
-                              : copy.t('$ingredients مكونات', '$ingredients ingredients'))
-                          : (nextLabel == null
-                              ? copy.planLunchCta
-                              : copy.t('الجاي: $nextLabel', 'Next: $nextLabel')),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.85)),
-                    ),
-                  ),
-                  const Spacer(),
-                  Row(
+                  alignment: Alignment.center,
+                  child: EmojiIcon(planned && emoji.isNotEmpty ? emoji : '🍲', size: 32),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _HeroChip(
-                        icon: planned ? AppIcons.book : AppIcons.calendar,
-                        label: planned ? copy.recipeTitle : copy.weekLunch,
-                        filled: true,
-                        onTap: onTap,
+                      Text(
+                        copy.t('غداء النهارده', 'Today’s lunch'),
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: tone.accent,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
-                      const SizedBox(width: 8),
-                      _HeroChip(icon: AppIcons.cart, label: copy.shopping, onTap: onShopping),
+                      const SizedBox(height: 2),
+                      Text(
+                        mealName ?? copy.noLunchPlanned,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 20,
+                          height: 1.2,
+                          fontWeight: FontWeight.w700,
+                          color: inkOf(context),
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        planned
+                            ? (ingredients == 0
+                                ? copy.g('دوسي وشوفي طريقة العمل', 'دوس وشوف طريقة العمل', 'Tap to see the recipe')
+                                : copy.t('$ingredients مكونات', '$ingredients ingredients'))
+                            : (nextLabel == null
+                                ? copy.planLunchCta
+                                : copy.t('الجاي: $nextLabel', 'Next: $nextLabel')),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 13, color: mutedInkOf(context)),
+                      ),
                     ],
                   ),
-                ],
-              ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                _HeroChip(
+                  icon: planned ? AppIcons.book : AppIcons.calendar,
+                  label: planned ? copy.recipeTitle : copy.weekLunch,
+                  filled: true,
+                  accent: tone.accent,
+                  border: tone.borderOf(dark: dark),
+                  rim: tone.rimOf(dark: dark),
+                  onTap: onTap,
+                ),
+                const SizedBox(width: 8),
+                _HeroChip(
+                  icon: AppIcons.cart,
+                  label: copy.shopping,
+                  accent: tone.accent,
+                  border: tone.borderOf(dark: dark),
+                  rim: tone.rimOf(dark: dark),
+                  onTap: onShopping,
+                ),
+              ],
             ),
           ],
         ),
@@ -139,39 +144,64 @@ class _Bubble extends StatelessWidget {
     return Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(shape: BoxShape.circle, color: Colors.white.withValues(alpha: 0.1)),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: Colors.white.withValues(alpha: 0.1),
+      ),
     );
   }
 }
 
 class _HeroChip extends StatelessWidget {
-  const _HeroChip({required this.icon, required this.label, required this.onTap, this.filled = false});
+  const _HeroChip({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    required this.accent,
+    required this.border,
+    required this.rim,
+    this.filled = false,
+  });
 
   final IconData icon;
   final String label;
   final VoidCallback onTap;
+  final Color accent;
+  final Color border;
+  final Color rim;
   final bool filled;
 
   @override
   Widget build(BuildContext context) {
-    final color = filled ? brandOf(context) : Colors.white;
+    final dark = isDarkOf(context);
     return Pressable(
       onTap: onTap,
       child: Container(
-        height: minTapSize,
-        padding: const EdgeInsets.symmetric(horizontal: 16),
-        decoration: BoxDecoration(
-          color: filled ? Colors.white : Colors.white.withValues(alpha: 0.18),
-          borderRadius: BorderRadius.circular(minTapSize / 2),
-        ),
+        height: 40,
+        padding: const EdgeInsets.symmetric(horizontal: 14),
+        decoration: filled
+            ? tactileDecoration(
+                fill: cardColorOf(context),
+                border: border,
+                rim: rim,
+                radius: 14,
+                borderWidth: 1.2,
+                rimHeight: 2,
+                dark: dark,
+              )
+            : BoxDecoration(
+                color: cardColorOf(context).withValues(alpha: dark ? 0.30 : 0.55),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: border, width: 1.2),
+              ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: color),
+            Icon(icon, size: 16, color: accent),
             const SizedBox(width: 6),
             Text(
               label,
-              style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w700),
+              style: TextStyle(color: inkOf(context), fontSize: 13.5, fontWeight: FontWeight.w700),
             ),
           ],
         ),

@@ -76,9 +76,10 @@ class DownloadsScreen extends ConsumerWidget {
             downloadAllLabel: copy.downloadAll,
             onDownloadAll: missing.isEmpty
                 ? null
-                : () {
+                : () async {
                     HapticFeedback.mediumImpact();
-                    notifier.downloadAll(missing);
+                    final q = await pickDownloadQuality(context);
+                    if (q != null) notifier.downloadAll(missing, quality: q);
                   },
             onWatch: done.any((i) => byId.containsKey(i.youtubeId))
                 ? () => Navigator.push(context, offlinePlayerRoute())

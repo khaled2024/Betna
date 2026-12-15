@@ -10,39 +10,27 @@ import 'app_icons.dart';
 import 'motion.dart';
 
 /// Shared corner radius for all centered popups and modal sheets.
-const popupRadius = 28.0;
+const popupRadius = 24.0;
 
 /// Unified scrim color behind all popups, action sheets, and bottom sheets.
 Color popupBarrierColorOf(BuildContext context) =>
-    Colors.black.withValues(alpha: isDarkOf(context) ? 0.54 : 0.36);
+    Colors.black.withValues(alpha: isDarkOf(context) ? 0.48 : 0.26);
 
-/// Shared card surface decoration for centered popups.
+/// Shared card surface decoration for centered popups (Direction B tactile rim).
 BoxDecoration popupCardDecorationOf(
   BuildContext context, {
   Color? accent,
   double radius = popupRadius,
 }) {
   final dark = isDarkOf(context);
-  final tint = accent ?? brandOf(context);
-  return BoxDecoration(
-    color: cardColorOf(context),
-    borderRadius: BorderRadius.circular(radius),
-    border: Border.all(
-      color: dark ? hairlineOf(context) : tint.withValues(alpha: 0.14),
-      width: 1.2,
-    ),
-    boxShadow: [
-      BoxShadow(
-        color: Colors.black.withValues(alpha: dark ? 0.46 : 0.16),
-        blurRadius: 36,
-        offset: const Offset(0, 16),
-      ),
-      BoxShadow(
-        color: tint.withValues(alpha: dark ? 0.12 : 0.08),
-        blurRadius: 20,
-        offset: const Offset(0, 6),
-      ),
-    ],
+  return tactileDecoration(
+    fill: cardColorOf(context),
+    border: hairlineOf(context),
+    rim: dark ? const Color(0xFF0E0C10) : tactileRim,
+    radius: radius,
+    borderWidth: 1.5,
+    rimHeight: 4,
+    dark: dark,
   );
 }
 
@@ -54,22 +42,21 @@ BoxDecoration sheetCardDecorationOf(
   double radius = popupRadius,
 }) {
   final dark = isDarkOf(context);
+  final border = hairlineOf(context);
+  final rim = dark ? const Color(0xFF0E0C10) : tactileRim;
   return BoxDecoration(
     color: background ?? cardColorOf(context),
     borderRadius: floating
         ? BorderRadius.circular(radius)
         : BorderRadius.vertical(top: Radius.circular(radius)),
-    border: Border.all(
-      color: dark
-          ? hairlineOf(context)
-          : brandOf(context).withValues(alpha: 0.10),
-      width: 1.1,
-    ),
+    border: Border.all(color: border, width: 1.5),
     boxShadow: [
+      if (floating)
+        BoxShadow(color: rim, blurRadius: 0, offset: const Offset(0, 3.5)),
       BoxShadow(
-        color: Colors.black.withValues(alpha: dark ? 0.48 : 0.14),
-        blurRadius: 32,
-        offset: Offset(0, floating ? 12 : -6),
+        color: Colors.black.withValues(alpha: dark ? 0.34 : 0.08),
+        blurRadius: 20,
+        offset: Offset(0, floating ? 8 : -4),
       ),
     ],
   );
@@ -85,10 +72,10 @@ class AppSheetDragHandle extends StatelessWidget {
   Widget build(BuildContext context) {
     return Center(
       child: Container(
-        width: 40,
-        height: 4.5,
+        width: 36,
+        height: 4,
         decoration: BoxDecoration(
-          color: color ?? mutedInkOf(context).withValues(alpha: 0.26),
+          color: color ?? mutedInkOf(context).withValues(alpha: 0.22),
           borderRadius: BorderRadius.circular(99),
         ),
       ),
@@ -169,12 +156,12 @@ class AppSheetFrame extends StatelessWidget {
   }
 }
 
-/// Core frosted-blur + spring-scale centered popup route used by all app dialogs.
+/// Core subtle-blur + gentle-scale centered popup route used by all app dialogs.
 Future<T?> showAppPopup<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
-  double blurSigma = 8,
+  double blurSigma = 4,
 }) {
   final reduced = reduceMotion(context);
   return showGeneralDialog<T>(
@@ -182,20 +169,20 @@ Future<T?> showAppPopup<T>({
     barrierDismissible: barrierDismissible,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: popupBarrierColorOf(context),
-    transitionDuration: Duration(milliseconds: reduced ? 0 : 250),
+    transitionDuration: Duration(milliseconds: reduced ? 0 : 210),
     pageBuilder: (ctx, _, _) => builder(ctx),
     transitionBuilder: (ctx, anim, _, child) {
       if (reduced) return child;
       final curved = CurvedAnimation(
         parent: anim,
-        curve: Curves.easeOutBack,
+        curve: Curves.easeOutCubic,
         reverseCurve: Curves.easeInCubic,
       );
       final sigma = blurSigma * anim.value;
       final content = FadeTransition(
-        opacity: CurvedAnimation(parent: anim, curve: Curves.easeOut),
+        opacity: curved,
         child: ScaleTransition(
-          scale: Tween(begin: 0.92, end: 1.0).animate(curved),
+          scale: Tween(begin: 0.96, end: 1.0).animate(curved),
           child: child,
         ),
       );
@@ -208,12 +195,12 @@ Future<T?> showAppPopup<T>({
   );
 }
 
-/// Core frosted-blur + slide-up popup route used for floating action sheets & pickers.
+/// Core subtle-blur + slide-up popup route used for floating action sheets & pickers.
 Future<T?> showAppSheetPopup<T>({
   required BuildContext context,
   required WidgetBuilder builder,
   bool barrierDismissible = true,
-  double blurSigma = 7,
+  double blurSigma = 4,
 }) {
   final reduced = reduceMotion(context);
   return showGeneralDialog<T>(
@@ -320,14 +307,10 @@ class AppPopupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dark = isDarkOf(context);
     final danger = dangerOf(context);
     final brand = accent ?? brandOf(context);
     final badgeColor = destructive ? danger : brand;
-    final gradientColors = destructive
-        ? [danger, Color.lerp(danger, Colors.white, 0.22) ?? danger]
-        : accent != null
-        ? [accent!, Color.lerp(accent!, Colors.white, 0.24) ?? accent!]
-        : brandGradientOf(context);
     final hasBadge = icon != null || emoji != null;
 
     return AnimatedPadding(
@@ -337,7 +320,7 @@ class AppPopupCard extends StatelessWidget {
       child: SafeArea(
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 20),
+            padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
             child: Material(
               color: Colors.transparent,
               child: Container(
@@ -351,27 +334,28 @@ class AppPopupCard extends StatelessWidget {
                     if (hasBadge) ...[
                       Center(
                         child: Container(
-                          width: 58,
-                          height: 58,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            gradient: LinearGradient(
-                              begin: Alignment.topLeft,
-                              end: Alignment.bottomRight,
-                              colors: gradientColors,
+                          width: 54,
+                          height: 54,
+                          decoration: tactileDecoration(
+                            fill: Color.alphaBlend(
+                              badgeColor.withValues(alpha: dark ? 0.24 : 0.14),
+                              cardColorOf(context),
                             ),
-                            boxShadow: [
-                              BoxShadow(
-                                color: badgeColor.withValues(alpha: 0.34),
-                                blurRadius: 18,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
+                            border: badgeColor.withValues(
+                              alpha: dark ? 0.45 : 0.35,
+                            ),
+                            rim: badgeColor.withValues(
+                              alpha: dark ? 0.35 : 0.28,
+                            ),
+                            radius: 18,
+                            borderWidth: 1.4,
+                            rimHeight: 3,
+                            dark: dark,
                           ),
                           alignment: Alignment.center,
                           child: emoji != null
-                              ? EmojiIcon(emoji!, size: 28)
-                              : Icon(icon, color: Colors.white, size: 28),
+                              ? EmojiIcon(emoji!, size: 26)
+                              : Icon(icon, color: badgeColor, size: 24),
                         ),
                       ),
                       const SizedBox(height: 16),
@@ -381,9 +365,9 @@ class AppPopupCard extends StatelessWidget {
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontFamily: appFont,
-                        fontSize: 19,
-                        height: 1.25,
-                        fontWeight: FontWeight.w800,
+                        fontSize: 18,
+                        height: 1.3,
+                        fontWeight: FontWeight.w700,
                         color: inkOf(context),
                       ),
                     ),
@@ -394,8 +378,8 @@ class AppPopupCard extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontFamily: appFont,
-                          fontSize: 14.5,
-                          height: 1.45,
+                          fontSize: 14,
+                          height: 1.5,
                           fontWeight: FontWeight.w500,
                           color: mutedInkOf(context),
                         ),
@@ -454,41 +438,31 @@ class AppPopupButton extends StatelessWidget {
     final brand = accent ?? brandOf(context);
     final filled = primary || destructive;
     final fillColor = destructive ? danger : brand;
-    final gradient = destructive
-        ? [danger, Color.lerp(danger, Colors.white, 0.16) ?? danger]
-        : [brand, Color.lerp(brand, Colors.white, dark ? 0.14 : 0.18) ?? brand];
 
     return Pressable(
       onTap: onTap,
       child: Container(
-        height: 48,
+        height: 46,
         padding: const EdgeInsets.symmetric(horizontal: 14),
-        decoration: BoxDecoration(
-          color: filled ? null : (dark ? chipColorOf(context) : pageBgOf(context)),
-          gradient: filled
-              ? LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: gradient,
-                )
-              : null,
-          borderRadius: BorderRadius.circular(24),
-          border: filled
-              ? Border.all(
-                  color: Colors.white.withValues(alpha: 0.22),
-                  width: 1,
-                )
-              : Border.all(color: hairlineOf(context), width: 1.1),
-          boxShadow: filled
-              ? [
-                  BoxShadow(
-                    color: fillColor.withValues(alpha: 0.30),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ]
-              : null,
-        ),
+        decoration: filled
+            ? tactileDecoration(
+                fill: fillColor,
+                border: Color.lerp(fillColor, Colors.black, 0.12)!,
+                rim: Color.lerp(fillColor, Colors.black, 0.24)!,
+                radius: 16,
+                borderWidth: 1.4,
+                rimHeight: 3,
+                dark: dark,
+              )
+            : tactileDecoration(
+                fill: dark ? chipColorOf(context) : pageBgOf(context),
+                border: hairlineOf(context),
+                rim: dark ? const Color(0xFF0E0C10) : tactileRim,
+                radius: 16,
+                borderWidth: 1.4,
+                rimHeight: 3,
+                dark: dark,
+              ),
         alignment: Alignment.center,
         child: Text(
           label,
@@ -496,7 +470,7 @@ class AppPopupButton extends StatelessWidget {
           overflow: TextOverflow.ellipsis,
           style: TextStyle(
             fontFamily: appFont,
-            fontSize: 15.5,
+            fontSize: 15,
             fontWeight: FontWeight.w700,
             color: filled ? Colors.white : inkOf(context),
           ),
@@ -578,16 +552,16 @@ class AppDialogField extends StatelessWidget {
           vertical: 14,
         ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: hairlineOf(context), width: 1.2),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: hairlineOf(context), width: 1),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: hairlineOf(context), width: 1.2),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: hairlineOf(context), width: 1),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16),
-          borderSide: BorderSide(color: brand, width: 1.8),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: brand, width: 1.5),
         ),
       ),
     );
